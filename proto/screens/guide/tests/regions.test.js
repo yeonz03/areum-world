@@ -145,10 +145,33 @@ test('저장된 기본 지역이 없는 id면 기본 지역 없음으로 본다'
   assert.equal(createGuideRegion(memory({ [HOME_KEY]: 'nowhere' }), REGIONS).home(), null);
 });
 
-test('다른 지역과 비교하는 기능은 없다', () => {
-  const g = createGuideRegion(memory(), REGIONS);
-  assert.equal(g.compare, undefined);
-  assert.equal(g.setCompare, undefined);
+test('비교 지역을 바꾸거나 지워도 기본 지역과 배출 알림은 유지된다', () => {
+  const alarm = '{"on":true,"time":"21:00"}';
+  const store = memory({ [HOME_KEY]: zones[0].id, [ALARM_KEY]: alarm });
+  const g = createGuideRegion(store, REGIONS);
+  g.setCompare(zones[1].id);
+  assert.equal(g.compare(), zones[1].id);
+  assert.equal(g.base(), zones[0].id);
+  g.setCompare(zones[2].id);
+  assert.equal(g.compare(), zones[2].id);
+  g.setCompare('not-a-zone');
+  assert.equal(g.compare(), null);
+  assert.equal(store.getItem(HOME_KEY), zones[0].id);
+  assert.equal(store.getItem(ALARM_KEY), alarm);
+  assert.ok(!store.writes.includes(HOME_KEY) && !store.writes.includes(ALARM_KEY));
+});
+
+test('기본 지역 없이 직접 고른 기준과 비교 지역을 독립적으로 기억한다', () => {
+  const store = memory();
+  const g = createGuideRegion(store, REGIONS);
+  g.setView(zones[0].id);
+  g.setCompare(zones[1].id);
+  const reopened = createGuideRegion(store, REGIONS);
+  assert.equal(reopened.base(), zones[0].id);
+  assert.equal(reopened.compare(), zones[1].id);
+  reopened.setCompare(null);
+  assert.equal(reopened.base(), zones[0].id);
+  assert.equal(reopened.compare(), null);
 });
 
 test('"해 진 뒤" 규칙에는 서울 기준 참고 시각이 예외에 붙는다', () => {

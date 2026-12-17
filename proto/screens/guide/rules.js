@@ -16,6 +16,7 @@ const full = (f) => (f ? `${f.region.name} ${f.region.zones.length > 1 ? f.zone.
 
 // 화면에서 고른 지역(관리구역을 아직 안 골랐거나 자료가 없는 지역 포함)
 let picked = findZone(REGIONS, g.base())?.region.id ?? '';
+let comparePicked = findZone(REGIONS, g.compare())?.region.id ?? '';
 
 function regionOptions(sel, current) {
   sel.innerHTML = '<option value="">지역을 골라 주세요</option>' + REGIONS
@@ -38,6 +39,7 @@ const noData = (regionId) => { const r = REGIONS.find((x) => x.id === regionId);
 function render() {
   const home = findZone(REGIONS, g.home());
   const base = findZone(REGIONS, g.base());
+  const comparison = findZone(REGIONS, g.compare());
 
   // 기준 지역: 설정의 기본 지역이 있으면 그것, 없으면 [우리 동네 선택] 안내와 직접 고르기 (PRD 5장)
   $('base-home').innerHTML = home
@@ -49,6 +51,16 @@ function render() {
     zoneOptions($('base-zone-wrap'), $('base-zone'), picked, base?.zone.id);
   }
 
+  // 비교용 선택은 설정의 기본 지역·알림과 별도다. 새 구를 고르면 이전 구역을 지운다.
+  regionOptions($('compare-region'), comparePicked);
+  zoneOptions($('compare-zone-wrap'), $('compare-zone'), comparePicked, comparison?.zone.id);
+  const compareRegion = REGIONS.find((r) => r.id === comparePicked);
+  $('compare-status').textContent = !comparePicked ? '비교할 지역을 골라 주세요.'
+    : !compareRegion?.zones.length ? '이 지역의 배출 규칙을 확인하지 못했어요. 다른 지역을 골라 주세요.'
+    : !comparison ? '비교할 관리구역을 골라 주세요.'
+    : !base ? '기준 지역도 고르면 두 지역의 규칙을 비교할 수 있어요.'
+    : `기준 지역 ${full(base)}와 ${full(comparison)}의 규칙을 비교해요.`;
+
   // 자료 없는 지역: 이전 규칙을 지우고 다시 고르게 안내 (PRD 5장)
   const missing = !home && noData(picked);
   $('nodata').hidden = !missing;
@@ -56,22 +68,28 @@ function render() {
     + (missing.source?.url ? ` <a class="textlink" href="${esc(missing.source.url)}" target="_blank" rel="noopener">${esc(missing.name)}청 누리집에서 보기</a>` : ' 다른 지역을 골라 주세요.');
   const showBase = base && !missing;
 
-  $('rules').innerHTML = !showBase ? '' : zoneRules(base.zone).map(({ kind, fields }) => `
+  // 항목별로 두 지역을 나란히 보여 주되, 값이 없으면 확인 불가를 그대로 표시한다.
+  const showingComparison = showBase && comparison;
+  $('rules-heading').hidden = !showBase;
+  $('rules-heading').textContent = showingComparison ? '지역별 배출 규칙 비교' : '기준 지역의 배출 규칙';
+  const comparedRules = showingComparison ? zoneRules(comparison.zone) : [];
+  $('rules').innerHTML = !showBase ? '' : zoneRules(base.zone).map(({ kind, fields }, i) => `
     <section class="card pbox rule" aria-label="${esc(kind.name)}">
       <h3>${esc(kind.name)}${kind.note ? ` <span class="caption">${esc(kind.note)}</span>` : ''}</h3>
-      <dl class="one">
-        ${Object.entries(fields).map(([f, v]) => `<dt>${LABEL[f]}</dt><dd>${value(f, v)}</dd>`).join('')}
-      </dl>
+      ${showingComparison ? `<div class="compare-grid" role="table" aria-label="${esc(kind.name)} 지역별 비교">
+        <div class="compare-header" role="row"><span role="columnheader">항목</span><b role="columnheader">${esc(full(base))}<br><small>기준 지역</small></b><b role="columnheader">${esc(full(comparison))}<br><small>비교 지역</small></b></div>
+        ${Object.entries(fields).map(([f, v]) => `<div class="compare-row" role="row"><span role="rowheader">${LABEL[f]}</span><div role="cell">${value(f, v)}</div><div role="cell">${value(f, comparedRules[i].fields[f])}</div></div>`).join('')}
+      </div>` : `<dl class="one">${Object.entries(fields).map(([f, v]) => `<dt>${LABEL[f]}</dt><dd>${value(f, v)}</dd>`).join('')}</dl>`}
     </section>`).join('');
 
   // 주간 달력 (기준 지역)
   $('week-box').hidden = !showBase;
   if (showBase) $('week').innerHTML = weekHTML(weekGrid(base.zone, new Date()));
 
-  const shown = showBase ? [base.region] : [];
+  const shown = showBase ? [{ ...base, label: '기준 지역' }, ...(showingComparison ? [{ ...comparison, label: '비교 지역' }] : [])] : [];
   $('src-box').hidden = !shown.length;
-  $('sources').innerHTML = shown.map((r) => `
-    <dt>${esc(r.name)}</dt>
+  $('sources').innerHTML = shown.map(({ region: r, zone, label }) => `
+    <dt>${esc(label)}<br><span class="caption">${esc(full({ region: r, zone }))}</span></dt>
     <dd>${r.source.url ? `<a class="textlink" href="${esc(r.source.url)}" target="_blank" rel="noopener">${esc(r.source.name)}</a>` : esc(r.source.name)}<br>
       <span class="muted">${r.sample ? '시연용 예시 · ' : ''}확인일 ${r.asOf ? dateKo(r.asOf) : '없음'}</span></dd>`).join('');
 }
@@ -97,4 +115,11 @@ function pickRegion(regionId) {
 }
 $('base-region').addEventListener('change', (e) => pickRegion(e.target.value));
 $('base-zone').addEventListener('change', (e) => { g.setView(e.target.value || null); render(); });
+$('compare-region').addEventListener('change', (e) => {
+  comparePicked = e.target.value;
+  const region = REGIONS.find((r) => r.id === comparePicked);
+  g.setCompare(region && region.zones.length === 1 ? region.zones[0].id : null);
+  render();
+});
+$('compare-zone').addEventListener('change', (e) => { g.setCompare(e.target.value || null); render(); });
 render();

@@ -22,6 +22,14 @@
       </div>
     </section>
 
+    <section class="card pbox" aria-labelledby="h-compare">
+      <h2 class="sec" id="h-compare">다른 지역과 비교</h2>
+      <p class="caption">비교 지역을 바꿔도 기본 지역과 배출 알림은 바뀌지 않아요.</p>
+      <label class="field"><span>비교할 지역</span><select id="compare-region"></select></label>
+      <label class="field" id="compare-zone-wrap"><span>비교할 관리구역</span><select id="compare-zone"></select></label>
+      <p class="caption" id="compare-status" role="status"></p>
+    </section>
+
     <section class="card pbox" id="week-box" aria-labelledby="h-week" hidden>
       <h2 class="sec" id="h-week">주간 배출 일정</h2>
       <div class="week-wrap" id="week"></div>
@@ -29,6 +37,7 @@
     </section>
 
     <p class="note" id="nodata" role="status" hidden></p>
+    <h2 class="sec rules-heading" id="rules-heading" hidden></h2>
     <div id="rules" class="rules"></div>
 
     <section class="card pbox" aria-labelledby="h-src" id="src-box">
