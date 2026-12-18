@@ -26,3 +26,9 @@ export function parseDelete({ device, id } = {}) {
   if (!DEVICE.test(device ?? '') || !REC_ID.test(id ?? '')) fail();
   return { device, id };
 }
+
+// 집계 기간(일). 1~365 정수만, 아니면 전체 기간
+export function parseDays(v) {
+  const n = /^\d{1,3}$/.test(v ?? '') ? Number(v) : 0;
+  return n >= 1 && n <= 365 ? n : null;
+}
