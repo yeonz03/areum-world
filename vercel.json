@@ -1,6 +1,16 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "redirects": [
-    { "source": "/", "destination": "/proto/screens/home/", "permanent": false }
-  ]
+    {
+      "source": "/",
+      "destination": "/proto/screens/home/",
+      "permanent": false
+    }
+  ],
+  "functions": {
+    "api/home/detect.py": {
+      "maxDuration": 30,
+      "includeFiles": "proto/screens/home/server.py"
+    }
+  }
 }
