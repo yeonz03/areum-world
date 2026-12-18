@@ -1,0 +1,7 @@
+# 화면별 담당자. 이 폴더를 고친 PR에는 담당자가 리뷰어로 자동 지정된다 (승인 필수는 아님).
+/proto/screens/home/      @yeonz03
+/proto/screens/settings/  @yeonz03
+/proto/screens/guide/     @haerang829 @castorpolluxx
+/proto/screens/town/      @marunn00
+/api/                     @yeonz03
+/vercel.json              @yeonz03
