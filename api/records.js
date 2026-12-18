@@ -1,0 +1,54 @@
+// [배포 3단계] /api/records — 배출 기록 저장(POST)·되돌리기(DELETE)·집계(GET). DB는 Neon (DATABASE_URL, Vercel이 넣어 줌)
+//   POST   { device, id, at, region, items:[{name,cat,bin}] }  홈 [배출 완료]
+//   DELETE ?device=&id=                                        홈 [되돌리기]
+//   GET    ?region=<관리구역 id 또는 구 id, 없으면 전체>        → { total, byCat, topItems, byGu }
+import { neon } from '@neondatabase/serverless';
+import { parseRecord, parseDelete } from './_lib/records.js';
+
+const sql = neon(process.env.DATABASE_URL);
+let ready = null;
+// 표는 처음 부를 때 한 번 만든다. 같은 기록(기기·기록 id·품목 순서)은 한 번만 남는다
+const setup = () => (ready ??= sql`CREATE TABLE IF NOT EXISTS records (
+  device text NOT NULL, rec_id text NOT NULL, idx int NOT NULL,
+  at timestamptz NOT NULL, region text, name text NOT NULL, cat text NOT NULL, bin text,
+  created timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (device, rec_id, idx))`.catch((e) => { ready = null; throw e; }));
+
+const send = (res, code, obj) => res.status(code).setHeader('Cache-Control', 'no-store').json(obj);
+
+async function summary(region) {
+  // region: 'dobong:all' 같은 관리구역 id면 그 구역, 'dobong'처럼 구 id면 그 구 전체, 없으면 서울 전체
+  const r = region && /^[a-z]+(:[^\s;'"\\]{1,30})?$/.test(region) ? region : null;
+  const gu = r && !r.includes(':') ? r : null, zone = r && r.includes(':') ? r : null;
+  // 조건은 쿼리마다 그대로 적는다 (값은 모두 매개변수로 넘어간다)
+  const [total] = await sql`SELECT count(*)::int AS items, count(DISTINCT (device, rec_id))::int AS records, count(DISTINCT device)::int AS devices FROM records WHERE (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu})`;
+  const byCat = await sql`SELECT cat, count(*)::int AS n FROM records WHERE (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) GROUP BY cat ORDER BY n DESC`;
+  const topItems = await sql`SELECT name, cat, count(*)::int AS n FROM records WHERE (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) GROUP BY name, cat ORDER BY n DESC, name LIMIT 10`;
+  const byGu = await sql`SELECT split_part(region, ':', 1) AS gu, count(*)::int AS n FROM records WHERE region IS NOT NULL AND (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) GROUP BY gu ORDER BY n DESC`;
+  return { region: r, total, byCat, topItems, byGu };
+}
+
+export default async function handler(req, res) {
+  try {
+    await setup();
+    if (req.method === 'GET') return send(res, 200, await summary(req.query.region));
+    if (req.method === 'POST') {
+      // JSON만 받는다: 다른 사이트가 몰래 기록을 넣지 못하게 (홈 server.py와 같은 방식)
+      if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return send(res, 415, { error: 'JSON만 받아요.' });
+      const r = parseRecord(req.body);
+      await Promise.all(r.items.map((x, i) => sql`INSERT INTO records (device, rec_id, idx, at, region, name, cat, bin)
+        VALUES (${r.device}, ${r.id}, ${i}, ${r.at.toISOString()}, ${r.region}, ${x.name}, ${x.cat}, ${x.bin}) ON CONFLICT DO NOTHING`));
+      return send(res, 201, { saved: r.items.length });
+    }
+    if (req.method === 'DELETE') {
+      const { device, id } = parseDelete(req.query);
+      await sql`DELETE FROM records WHERE device = ${device} AND rec_id = ${id}`;
+      return send(res, 200, { deleted: true });
+    }
+    res.setHeader('Allow', 'GET, POST, DELETE');
+    return send(res, 405, { error: '지원하지 않는 요청이에요.' });
+  } catch (e) {
+    if (/요청 형식/.test(e.message)) return send(res, 400, { error: e.message });
+    console.error(e);
+    return send(res, 500, { error: '기록을 처리하지 못했어요.' });
+  }
+}

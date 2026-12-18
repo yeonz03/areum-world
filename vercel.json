@@ -12,5 +12,8 @@
       "maxDuration": 30,
       "includeFiles": "proto/screens/home/server.py"
     }
-  }
+  },
+  "regions": [
+    "sin1"
+  ]
 }

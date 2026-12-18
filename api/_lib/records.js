@@ -1,0 +1,28 @@
+// [배포 3단계] 배출 기록 검사. 기기 번호(무작위)만 받고 이름·사진은 받지 않는다 (2026-12-18).
+// 분류 목록은 홈 items.js·server.py와 같다.
+export const CATS = ['vinyl', 'pet', 'plastic', 'paper', 'carton', 'can', 'glass', 'styro', 'food', 'special', 'bulky', 'general'];
+const DEVICE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const REC_ID = /^[\w-]{1,40}$/;
+const REGION = /^[a-z]+:[^\s;'"\\]{1,30}$/;
+
+const fail = () => { throw new Error('요청 형식이 달라요.'); };
+const text = (v, max) => (typeof v === 'string' && v.trim() && [...v.trim()].length <= max ? v.trim() : fail());
+
+export function parseRecord(body, now = new Date()) {
+  if (!body || typeof body !== 'object') fail();
+  const { device, id, at, region, items } = body;
+  if (!DEVICE.test(device ?? '') || !REC_ID.test(id ?? '')) fail();
+  const when = new Date(at);
+  if (Number.isNaN(when.getTime()) || when - now > 86400000) fail();
+  if (region != null && !REGION.test(region)) fail();
+  if (!Array.isArray(items) || items.length < 1 || items.length > 8) fail();
+  return {
+    device, id, at: when, region: region ?? null,
+    items: items.map((x) => ({ name: text(x?.name, 40), cat: CATS.includes(x?.cat) ? x.cat : fail(), bin: x?.bin == null ? null : text(x.bin, 20) })),
+  };
+}
+
+export function parseDelete({ device, id } = {}) {
+  if (!DEVICE.test(device ?? '') || !REC_ID.test(id ?? '')) fail();
+  return { device, id };
+}
