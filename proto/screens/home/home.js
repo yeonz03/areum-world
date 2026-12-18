@@ -7,7 +7,8 @@ import { logo, icon, bin, item, cloud, step, part, recycleMark, thumb } from './
 import { DETAILS, CAT_STEPS } from './details.js';
 import { dotItem, drawCrop } from './dots.js';
 import { openCamera, stopStream, grabFrame, readPhoto, cameraProblem } from './camera.js';
-import { startAlarm } from '../settings/alarm.js'; // 설정 S2 배출 알림: 홈이 열려 있을 때도 정한 시각에 알린다
+import { startAlarm } from '../settings/alarm.js';
+import { sendRecord, removeRecord } from './sync.js'; // 배출 기록을 서버(Neon)에도 보낸다 (배포 3단계) // 설정 S2 배출 알림: 홈이 열려 있을 때도 정한 시각에 알린다
 
 const app = document.getElementById('app');
 const sheetEl = document.getElementById('sheet');
@@ -605,9 +606,9 @@ const ACTS = {
   confirm: () => { keep(confirmItem(session, session.index)); redraw(); say('확인했어요.'); },
   unfix: () => { keep(undoCorrect(session, session.index)); redraw(); },
   complete() {
-    if (records.complete(session, ITEMS)) { go('done'); celebrate(); }
+    if (records.complete(session, ITEMS)) { sendRecord(records.list()[0], localStorage.getItem(REGION_KEY)); go('done'); celebrate(); }
   },
-  undo() { records.undo(session.id); history.back(); toast('배출 기록을 되돌렸어요.'); },
+  undo() { records.undo(session.id); removeRecord(session.id); history.back(); toast('배출 기록을 되돌렸어요.'); },
   'talk-close': talkClose,
   'sheet-close': () => closeSheet(),
 };

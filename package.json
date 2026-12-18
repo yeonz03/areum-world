@@ -1,0 +1,8 @@
+{
+  "name": "areum-world",
+  "private": true,
+  "type": "module",
+  "description": "아름다운 세상 — Vercel 서버 함수(api/)용. 화면은 빌드 없이 proto/screens를 그대로 쓴다",
+  "scripts": { "test:api": "node --test 'api/_lib/*.test.js'" },
+  "dependencies": { "@neondatabase/serverless": "^1.0.0" }
+}
