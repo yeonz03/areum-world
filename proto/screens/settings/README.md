@@ -42,7 +42,7 @@ cd proto/screens/settings && node --test 'tests/*.test.js'
 
 ## 변경 이력
 
-화면별 버전. main에 합칠 때 한 줄씩 더하고, 합친 커밋에 `settings-v버전` 태그를 단다.
+담당: @yeonz03 · 규칙: [docs/버전관리.md](../../../docs/버전관리.md) · main에 합친 커밋에 `settings-v버전` 태그
 
 | 버전 | 날짜 | PR | 내용 |
 |---|---|---|---|

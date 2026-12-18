@@ -34,3 +34,11 @@ cd proto/screens/guide && node --test 'tests/*.test.js'
 | 첫 화면 | G1 | G2 | G3 | G4 |
 |---|---|---|---|---|
 | ![](screenshots/01-hub-from-home.png) | ![](screenshots/02-g1-from-home.png) | ![](screenshots/03-g2-next-step.png) | ![](screenshots/04-g3-from-home.png) | ![](screenshots/06-g4-home-region.jpg) |
+
+## 변경 이력
+
+담당: @haerang829 (G1~G4) · @castorpolluxx (지역 비교) · 규칙: [docs/버전관리.md](../../../docs/버전관리.md) · main에 합친 커밋에 `guide-v버전` 태그
+
+| 버전 | 날짜 | PR | 내용 |
+|---|---|---|---|
+| v0.1 | 2026.12.18 | #6 · #9 · #10 · #11 | G1 입체 도감 · G2 분리 연습 · G3 배출 방법(가이드에 없는 품목은 간단 카드) · G4 지역 규칙, 지역 비교를 G4 하위 화면으로 통합, 아래 탭 통일 |
