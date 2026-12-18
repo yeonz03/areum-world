@@ -104,6 +104,8 @@ export function buildCleanVectorStyle(
   labelMode: MapLabelMode,
   centerLat: number,
   centerLon: number,
+  accuracyM = 0,
+  localFont?: string,
 ): StyleSpecification {
   const p = PALETTES[theme];
   const layers: StyleSpecification["layers"] = [
@@ -292,8 +294,8 @@ export function buildCleanVectorStyle(
       filter: ["in", "class", "suburb", "quarter", "town", "city"],
       layout: {
         "text-field": ["coalesce", ["get", "name:ko"], ["get", "name"]],
-        "text-font": ["Noto Sans Regular"],
-        "text-size": ["interpolate", ["linear"], ["zoom"], 12, 10.5, 15, 12],
+        "text-font": [localFont ?? "Noto Sans Regular"],
+        "text-size": 12,
         "text-padding": 56,
         "text-max-width": 8,
         "symbol-avoid-edges": true,
@@ -309,17 +311,18 @@ export function buildCleanVectorStyle(
   return {
     version: 8,
     name: `areum-${theme}-${labelMode}`,
-    ...(labelMode === "minimal"
+    ...(labelMode === "minimal" && !localFont
       ? { glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf" }
       : {}),
     sources: {
       openmaptiles: {
         type: "vector",
         url: "https://tiles.openfreemap.org/planet",
+        attribution: "OpenFreeMap · OpenStreetMap",
       },
       "walking-halo": {
         type: "geojson",
-        data: buildWalkingHaloGeoJson(centerLat, centerLon, 750),
+        data: buildWalkingHaloGeoJson(centerLat, centerLon, accuracyM),
       },
     },
     layers,
