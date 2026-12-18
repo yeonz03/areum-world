@@ -1,0 +1,19 @@
+/* 배출 현황: 홈 home.css 위에 이 화면만 필요한 것. 막대는 한 계열이라 초록 한 색, 모서리는 각지게(디자인 가이드) */
+.chips { display: flex; flex-wrap: wrap; gap: 9px; }
+.chipbtn { min-height: 45px; padding: 9px 12px; background: #fff; color: var(--ink); font: 500 12px/16px var(--f-ui); box-shadow: var(--line); }
+.chipbtn[aria-pressed="true"] { background: var(--green-l); }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tile { padding: 12px; }
+.tile b { display: block; font: 700 22px/30px var(--f-ui); letter-spacing: -.5px; }
+.tile span { font-size: 13px; line-height: 20px; color: var(--sub); }
+.card { padding: 12px; }
+.card h2 { margin-bottom: 9px; font: 500 15px/22px var(--f-ui); }
+.bars { display: grid; grid-template-columns: max-content 1fr 36px; gap: 6px 9px; align-items: center; font-size: 13px; line-height: 20px; }
+.bars i { display: block; height: 18px; min-width: 3px; background: var(--green); }
+.bars .v, .rank .n { color: var(--sub); text-align: right; }
+.rank li { display: flex; align-items: center; gap: 9px; min-height: 39px; border-top: 2px solid var(--cream-2); font-size: 15px; }
+.rank li:first-child { border-top: 0; }
+.rank .r { width: 18px; color: var(--sub); font-size: 13px; }
+.rank .n { margin-left: auto; font-size: 13px; }
+.top .iconbtn { margin-right: 3px; color: inherit; }
+.rank { margin: 0; padding: 0; list-style: none; }

@@ -39,3 +39,12 @@ test('지우기: 기기 번호와 기록 id가 맞아야 한다', () => {
   assert.deepEqual(parseDelete({ device: DEV, id: ok.id }), { device: DEV, id: ok.id });
   assert.throws(() => parseDelete({ device: 'x', id: ok.id }), /요청/);
 });
+
+import { parseDays } from './records.js';
+test('기간: 1~365일 정수만, 아니면 전체 기간', () => {
+  assert.equal(parseDays('7'), 7);
+  assert.equal(parseDays(undefined), null);
+  assert.equal(parseDays('0'), null);
+  assert.equal(parseDays('400'), null);
+  assert.equal(parseDays('7; DROP'), null);
+});

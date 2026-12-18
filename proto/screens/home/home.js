@@ -378,7 +378,7 @@ const VIEWS = {
       </div>
       <section><div class="h"><h2>자주 헷갈리는 쓰레기</h2></div>
         <div class="slots">${FREQUENT.map((k) => `<button class="slot" data-tip="${k}">${item(ITEMS[k].spr)}${ITEMS[k].name}</button>`).join('')}</div></section>
-      <section class="recent"><div class="h"><h2>최근 배출기록</h2>${records.list().length ? `<a class="all" href="../town/dist/" data-nav aria-label="배출기록 전체보기, 우리 동네로 이동">전체보기${icon('next')}</a>` : ''}</div>${recordsHTML()}</section>
+      <section class="recent"><div class="h"><h2>최근 배출기록</h2><span class="links"><a class="all" href="stats/" data-nav aria-label="우리 동네 배출 현황 보기">배출 현황${icon('next')}</a>${records.list().length ? `<a class="all" href="../town/dist/" data-nav aria-label="배출기록 전체보기, 우리 동네로 이동">전체보기${icon('next')}</a>` : ''}</span></div>${recordsHTML()}</section>
     </main>
     <nav aria-label="메뉴"><span aria-current="page">${icon('cam')}홈</span><a href="../guide/" data-nav>${icon('book')}가이드</a><a href="../town/dist/" data-nav>${icon('house')}우리 동네</a><a href="../settings/" data-nav>${icon('gear')}설정</a></nav>`;
   },
