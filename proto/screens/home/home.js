@@ -106,34 +106,48 @@ const ask = () => {
 const RING = Object.keys(FRIENDS);
 const FRONT_KEY = 'aw.home.front', ATE_KEY = 'aw.home.ate';
 const front = () => { const c = sessionStorage.getItem(FRONT_KEY); return RING.includes(c) ? c : HOST; };
-const friendBtn = (cat, copy) => `<button class="friend" data-friend="${cat}"${copy === undefined ? '' : ` data-copy="${copy}"`}${copy === undefined || copy === 1 ? '' : ' aria-hidden="true" tabindex="-1"'} aria-label="${FRIENDS[cat][0]} 통">${copy === undefined ? bin(cat) : `<span class="pose">${bin(cat)}</span>`}</button>`;
-const friendsHTML = () => (ONE ? [0, 1, 2].flatMap((copy) => RING.map((cat) => friendBtn(cat, copy))) : RING.map((cat) => friendBtn(cat))).join('');
+// 보이는 친구(.circle)와 손으로 미는 줄(.ring)을 나눈다. 줄은 투명한 칸만 있고, 줄이 움직인 만큼 친구들이 원 위를 돈다
+const seatHTML = () => RING.map((cat) => `<span class="friend seat" data-friend="${cat}"><span class="pose">${bin(cat)}</span></span>`).join('');
+const trackHTML = () => [0, 1, 2].flatMap((copy) => RING.map((cat) => `<button class="rslot" data-friend="${cat}" data-copy="${copy}"${copy === 1 ? '' : ' aria-hidden="true" tabindex="-1"'} aria-label="${FRIENDS[cat][0]} 통"></button>`)).join('');
+const friendsHTML = () => RING.map((cat) => `<button class="friend" data-friend="${cat}" aria-label="${FRIENDS[cat][0]} 통">${bin(cat)}</button>`).join('');
 const ringEl = () => $('#ring');
 const midOf = (f) => f.offsetLeft + f.offsetWidth / 2;
 const ringMid = (box) => box.scrollLeft + box.clientWidth / 2;
 const friendOf = (cat) => ringEl()?.querySelector(`[data-copy="1"][data-friend="${cat}"]`);
-// 앞에서 멀어질수록 작아지고(원본의 정수배: 5배 → 4·3·2배) 뒤쪽으로 올라가며 가운데로 모인다
-const RING_LOOK = [[0, 0, 1], [0, -21, 0.6], [69, -36, 0.4], [150, -39, 0.4]]; // 앞 5배 · 옆 3배 · 뒤 2배, 맨 뒤는 숨김
+const binOf = (cat) => $(`#circle [data-friend="${cat}"] .bin`);
+// 원 위의 자리: 앞은 크게, 옆으로 갈수록 작아지며 뒤쪽(위)으로 올라간다. 줄을 미는 만큼 이어서 움직인다
+const R_X = 150, R_Y = 18;
 function ringPaint() {
-  const box = ringEl(); if (!box) return;
-  const c = ringMid(box), w = box.firstElementChild.offsetWidth;
-  for (const f of box.children) {
-    const off = (midOf(f) - c) / w, d = Math.min(3, Math.round(Math.abs(off)));
-    const [x, y, k] = RING_LOOK[d], side = off < 0 ? 1 : -1;
-    f.firstElementChild.style.transform = d ? `translate(${side * x}px, ${y}px) scale(${k})` : ''; // 줄 칸(눌러 맞추는 자리)은 그대로 두고 그림만 움직인다
-    f.style.zIndex = String(4 - d);
-    f.firstElementChild.style.visibility = d === 3 ? 'hidden' : '';
-    f.classList.toggle('front', d === 0);
-  }
+  const box = ringEl(), seats = $('#circle')?.children; if (!box || !seats) return;
+  const first = box.firstElementChild, w = first.offsetWidth;
+  const pos = (ringMid(box) - midOf(first)) / w; // 지금 앞에 선 칸 번호 (소수)
+  RING.forEach((cat, i) => {
+    let rel = (((i - pos) % 7) + 7) % 7; if (rel > 3.5) rel -= 7;
+    const a = (rel * 2 * Math.PI) / 7, near = Math.cos(a);
+    const k = Math.max(0.4, 1 - 0.4 * Math.abs(rel));
+    const x = R_X * Math.sin(a), y = -R_Y * (1 - near) - 6 * Math.min(2, Math.abs(rel));
+    const f = seats[i];
+    f.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${k.toFixed(3)})`;
+    f.style.zIndex = String(Math.round(near * 10) + 10);
+    f.style.opacity = String(Math.max(0, Math.min(1, (2.9 - Math.abs(rel)) / 0.5)));
+    f.classList.toggle('front', Math.abs(rel) < 0.5);
+  });
 }
 function ringCentered() {
   const box = ringEl(); if (!box) return null;
   const c = ringMid(box);
   return [...box.children].reduce((a, f) => (Math.abs(midOf(f) - c) < Math.abs(midOf(a) - c) ? f : a));
 }
-function ringJump(cat) { // 같은 친구의 가운데 줄로 조용히 옮긴다
+function ringJump(cat) { // 같은 친구의 가운데 줄로 조용히 옮긴다 (보이는 모습은 그대로)
   const box = ringEl(), f = friendOf(cat); if (!box || !f) return;
   box.scrollLeft = midOf(f) - box.clientWidth / 2; ringPaint();
+}
+// 누른 곳에 보이는 친구를 찾는다 (가장 앞에 있는 친구부터)
+function seatAt(x, y) {
+  const hit = [...($('#circle')?.children ?? [])].filter((f) => f.style.opacity !== '0').map((f) => ({ f, r: $('.bin', f).getBoundingClientRect() }))
+    .filter(({ r }) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
+    .sort((p, q) => Number(q.f.style.zIndex) - Number(p.f.style.zIndex))[0];
+  return hit?.f.dataset.friend;
 }
 let spinWait = null, settleTimer = 0;
 function ringSettle() {
@@ -143,11 +157,15 @@ function ringSettle() {
   if (spinWait) { const done = spinWait; spinWait = null; done(friendOf(cat)); return; }
   if (cat === front()) return;
   sessionStorage.setItem(FRONT_KEY, cat); // 손으로 돌려 새 친구가 앞에 서면 인사한다
-  talkClose(); talk(cat, ...FRIENDS[cat]); $('.bin', friendOf(cat))?.classList.add('happy', 'gulp');
+  talkClose(); talk(cat, ...FRIENDS[cat]); binOf(cat)?.classList.add('happy', 'gulp');
 }
 function ringInit() {
   const box = ringEl(); if (!box) return;
   ringJump(front());
+  box.addEventListener('click', (e) => { // 보이는 친구 기준으로 누른 친구를 고른다 (키보드는 칸 그대로)
+    const cat = e.detail ? seatAt(e.clientX, e.clientY) : e.target.closest('.rslot')?.dataset.friend;
+    e.stopPropagation(); if (cat) greet(cat);
+  });
   box.addEventListener('scroll', () => {
     requestAnimationFrame(ringPaint);
     clearTimeout(settleTimer); settleTimer = setTimeout(ringSettle, 140);
@@ -177,7 +195,7 @@ async function eat(list) {
     if (screen !== 'home') return;
     const f = await spin(cat); if (!f) return;
     talkClose(); talk(cat, `${name} 잘 받았어!`, FRIENDS[cat][1]);
-    await fly(spr, $('.find .btn-big'), $('.bin', f));
+    await fly(spr, $('.find .btn-big'), binOf(cat));
     await wait(500);
   }
 }
@@ -185,7 +203,7 @@ function become() {} // 예전 '큰 통 하나가 변신' 방식의 자리. 이�
 const shootHTML = () => `<button class="btn-big shoot" data-act="camera">${icon('cam')}사진으로 판별하기</button>`;
 const heroHTML = () => `<section class="hero pbox${ONE ? ' one' : ''}" id="hero" aria-label="무엇을 버리나요?">${cloud()}${cloud()}
   <div class="talk" id="talk" aria-live="polite">${ask()}</div>
-  <div class="friends${ONE ? ' ring' : ''}"${ONE ? ' id="ring"' : ''}>${friendsHTML()}</div></section>`;
+  ${ONE ? `<div class="circle" id="circle" aria-hidden="true">${seatHTML()}</div><div class="friends ring" id="ring" aria-label="쓰레기통 친구들. 옆으로 밀면 돌아가요">${trackHTML()}</div>` : `<div class="friends">${friendsHTML()}</div>`}</section>`;
 // key가 있으면(품목 안내) 말풍선을 눌러 자세한 창을 열 수 있다
 function talk(cat, title, text, key = '') {
   become(cat);
@@ -205,7 +223,7 @@ function talkClose() {
 // 통을 누르면 한마디 한다. 통이 하나일 때는 누를 때마다 다음 친구로 바뀐다
 function greet(cat) {
   if (ONE) { // 옆 친구를 누르면 돌아와 앞에 서고, 앞 친구를 누르면 한마디 한다
-    spin(cat).then((f) => { if (!f) return; talkClose(); talk(cat, ...FRIENDS[cat]); $('.bin', f).classList.add('happy', 'gulp'); });
+    spin(cat).then((f) => { if (!f) return; talkClose(); talk(cat, ...FRIENDS[cat]); binOf(cat)?.classList.add('happy', 'gulp'); });
     return;
   }
   const cats = Object.keys(FRIENDS);
@@ -228,7 +246,7 @@ function intro() {
   if (!ONE || calm || sessionStorage.getItem('aw.home.intro')) return;
   sessionStorage.setItem('aw.home.intro', '1');
   spin(HOST).then((f) => {
-    const b = f && $('.bin', f); if (!b) return;
+    const b = f && binOf(HOST); if (!b) return;
     fly('milk', $('.find .btn-big'), b, 600).then(() => setTimeout(() => { if (!$('.friend.pick')) b.classList.remove('happy', 'gulp'); }, 1200));
   });
 }
@@ -626,7 +644,7 @@ function tip(key, slot) {
   slot.classList.add('away');
   if (!ONE) { fly(it.spr, slot, $(`.friend[data-friend="${it.cat}"] .bin`)).then(() => slot.classList.remove('away')); return; }
   // 받을 친구가 앞으로 돌아온 뒤에 물건이 날아간다
-  spin(it.cat).then((f) => (f ? fly(it.spr, slot, $('.bin', f)) : null)).then(() => slot.classList.remove('away'));
+  spin(it.cat).then((f) => (f ? fly(it.spr, slot, binOf(it.cat)) : null)).then(() => slot.classList.remove('away'));
 }
 function celebrate() {
   session.found.forEach((f, i) => {

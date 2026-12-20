@@ -117,14 +117,14 @@ main:has(.hero) > section:not(.hero) { margin-top: 9px; }
 .one { height: 177px; }
 .one::after { height: 15px; }
 .one .friends { inset: 78px 0 auto; justify-content: center; } .one .friend { flex: none; height: 90px; animation: none; } .one .friend .bin { width: 80px; height: 90px; }
-/* 둘러선 친구들: 옆으로 밀면 돌아간다. 앞(가운데) 친구만 원래 크기, 나머지는 home.js의 ringPaint가 줄이고 올린다 */
-.one .friends.ring { inset: 66px 0 auto; z-index: 2; justify-content: flex-start; height: 105px; padding: 12px calc(50% - 57px) 3px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x pan-y; }
+/* 둘러선 친구들: 투명한 줄(.ring)을 옆으로 밀면, 보이는 친구들(.circle)이 원 위를 돈다. 자리는 home.js의 ringPaint가 정한다 */
+.one .circle { position: absolute; inset: 66px 0 auto; z-index: 2; height: 105px; pointer-events: none; }
+.circle .seat { position: absolute; left: calc(50% - 40px); bottom: 3px; width: 80px; height: 90px; transform-origin: 50% 100%; will-change: transform; }
+.circle .bin { width: 80px; height: 90px; }
+.one .friends.ring { inset: 66px 0 auto; z-index: 3; justify-content: flex-start; height: 105px; padding: 0 calc(50% - 45px); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .one .friends.ring::-webkit-scrollbar { display: none; }
-.ring .friend { position: relative; display: flex; justify-content: center; flex: none; width: 114px; height: 90px; scroll-snap-align: center; }
-.ring .pose { display: block; width: 80px; transform-origin: 50% 100%; }
-.ring .friend .bin { width: 80px; height: 90px; }
-.ring .friend:not(.front) { cursor: pointer; }
-.ring .friend:focus-visible { outline: 3px solid var(--green-t); outline-offset: -3px; }
+.rslot { flex: none; width: 90px; height: 100%; scroll-snap-align: center; animation: none; }
+.rslot:focus-visible { outline: 3px solid var(--green-t); outline-offset: -3px; }
 .one .talk { display: flex; justify-content: center; padding-top: 9px; }
 .one .bubble { position: relative; inset: auto; display: flex; flex-direction: column; justify-content: center; width: calc(100% - 18px); min-height: 54px; padding: 6px 12px; text-align: left; --at: 50%; }
 .one .bubble b { font-size: 15px; line-height: 20px; } .one .bubble :is(p, b + span) { font-size: 13px; line-height: 18px; letter-spacing: -.3px; } .typed .rest { visibility: hidden; }
