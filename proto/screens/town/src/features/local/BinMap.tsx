@@ -6,8 +6,10 @@ import { createPortal } from "react-dom";
 import { DROPOFF_KIND_META, type BinPosition, type OfficialMarker, type Point } from "@/domain/bins";
 import type { MergedDropoff } from "@/domain/binMarkers";
 import type { TownLevel } from "@/domain/townLevel";
-import { applyCozyLevelPaint, buildCozy3DStyle, type MapViewMode } from "./cozy3dStyle";
-import { buildCozyDecorData, registerCozySprites } from "./cozy3dDecor";
+import { destroyLivingActors, initLivingActors, setActorBins, setActorsLevel, setActorsVisible } from "./living-actors";
+import { buildCozy3DStyle, type MapViewMode } from "./cozy3dStyle";
+import { buildCozyDecorData } from "./cozy3dDecor";
+import { applyMapDiorama } from "./map-diorama-style";
 import { buildCleanVectorStyle, buildWalkingHaloGeoJson } from "./mapStyles";
 import { BinBadge, ROAD_NOTICE, STATION_NOTICE } from "./BinBadge";
 
@@ -36,8 +38,6 @@ function addBox(map: gl.Map, id: string, size: number) {
 gl.setWorkerUrl(workerUrl);
 const DISTRICT_ZOOM = 14;
 const STREET_ZOOM = 15;
-const LEVELS = [1, 2, 3, 4, 5] as const;
-
 export interface BinMapProps {
   position: BinPosition | null;
   defaultCenter: Point;
@@ -64,12 +64,23 @@ function styleFor({ position, defaultCenter, viewMode, activeLevel }: BinMapProp
 }
 
 function camera(cozy: boolean, zoom: number) {
-  return cozy ? { pitch: 55, bearing: -20, zoom: Math.max(zoom, 16.5) }
+  return cozy ? { pitch: 52, bearing: -18, zoom }
     : { pitch: 0, bearing: 0, zoom: Math.min(zoom, 15.5) };
 }
 
 function reducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function nearbyBins(map: gl.Map, markers: readonly MergedDropoff[]) {
+  const here = map.getCenter();
+  return [...markers].sort((a, b) => {
+    const da = (a.lon - here.lng) ** 2 + (a.lat - here.lat) ** 2;
+    const db = (b.lon - here.lng) ** 2 + (b.lat - here.lat) ** 2;
+    return da - db;
+  }).slice(0, 4).map((m) => ({
+    id: `${m.lat.toFixed(5)},${m.lon.toFixed(5)}`, lng: m.lon, lat: m.lat,
+  }));
 }
 
 function updateDecor(map: gl.Map, { markers, activeLevel }: BinMapProps) {
@@ -80,7 +91,7 @@ function updateDecor(map: gl.Map, { markers, activeLevel }: BinMapProps) {
   const bounds = map.getBounds();
   const data = buildCozyDecorData(markers.filter(m => bounds.contains([m.lon, m.lat])),
     { lat: center.lat, lon: center.lng }, activeLevel);
-  points.setData(data.points);
+  points.setData({ type: "FeatureCollection", features: [] });
   flows.setData(data.flows);
 }
 
@@ -115,7 +126,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
     strokeWidth="1.5" shapeRendering="crispEdges" aria-hidden="true"><path d={icons[name]} /></svg>;
 }
 
-function Controls({ viewMode, activeLevel, realLevel, previewLevel, onToggleViewMode,
+function Controls({ viewMode, activeLevel, previewLevel, onToggleViewMode,
   onOpenAtlas, onOpenHelp, onSelectPreviewLevel }: BinMapProps) {
   const cozy = viewMode === "cozy3d";
   return <>
@@ -124,19 +135,15 @@ function Controls({ viewMode, activeLevel, realLevel, previewLevel, onToggleView
         <Icon name={cozy ? "map" : "cube"} />{cozy ? "기본 지도" : "3D 우리 동네"}
       </button>
       <div className="map-icon-group">
+        {previewLevel !== null && (
+          <button type="button" className="preview-badge" onClick={() => onSelectPreviewLevel(null)}>
+            미리보기 Lv.{activeLevel} ×
+          </button>
+        )}
         <button type="button" className="map-icon-btn" aria-label="도감" onClick={onOpenAtlas}><Icon name="book" /></button>
         <button type="button" className="map-icon-btn" aria-label="도움말" onClick={onOpenHelp}><Icon name="help" /></button>
       </div>
     </div>
-    {cozy && <div className="map-level-dock">
-      <div className="map-level-bar" role="group" aria-label="마을 레벨 미리보기">
-        {LEVELS.map(level => <button key={level} type="button" aria-pressed={activeLevel === level}
-          className={`map-lv-chip${activeLevel === level ? " on" : ""}`}
-          onClick={() => onSelectPreviewLevel(level)}>Lv.{level}</button>)}
-        {previewLevel !== null && <button type="button" className="map-lv-chip reset"
-          onClick={() => onSelectPreviewLevel(null)}>내 Lv.{realLevel}</button>}
-      </div>
-    </div>}
   </>;
 }
 
@@ -144,10 +151,12 @@ export default function BinMap(props: BinMapProps) {
   const { position, defaultCenter, markers, editing, official, viewMode, activeLevel } = props;
   const { lat, lon } = position ?? defaultCenter;
   const petals = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const currentMode = useRef(viewMode);
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<gl.Map | null>(null);
   const [error, setError] = useState(false);
+  const [wide, setWide] = useState(false);
   const [selected, setSelected] = useState<number>();
   const [content] = useState(() => document.createElement("div"));
   const picked = selected !== undefined ? markers[selected] : undefined;
@@ -172,12 +181,15 @@ export default function BinMap(props: BinMapProps) {
         container: host.current,
         style: styleFor(initial),
         center: [center.lon, center.lat],
-        ...camera(initial.viewMode === "cozy3d", initial.position ? STREET_ZOOM : DISTRICT_ZOOM),
+        attributionControl: false,
+        ...camera(initial.viewMode === "cozy3d", initial.viewMode === "cozy3d" ? 16.5 : (initial.position ? STREET_ZOOM : DISTRICT_ZOOM)),
       });
       mapRef.current = map;
+      if (stageRef.current) initLivingActors(map, stageRef.current);
       map.on("error", () => setError(true));
       map.addControl(new gl.NavigationControl({ showCompass: false }));
       return () => {
+        destroyLivingActors();
         mapRef.current = null;
         map.remove();
       };
@@ -191,8 +203,9 @@ export default function BinMap(props: BinMapProps) {
     if (!map) return;
     const accuracy = position && position.source !== "manual" ? position.accuracyMeters : 0;
     const target = official ?? { lat, lon };
-    const zoom = position || official ? STREET_ZOOM : DISTRICT_ZOOM;
-    map.jumpTo({ center: [target.lon, target.lat], zoom: camera(latest.current.viewMode === "cozy3d", zoom).zoom });
+    const cozyNow = latest.current.viewMode === "cozy3d";
+    const zoom = cozyNow ? 16.5 : (position || official ? STREET_ZOOM : DISTRICT_ZOOM);
+    map.jumpTo({ center: [target.lon, target.lat], zoom: camera(cozyNow, zoom).zoom });
     if (official) host.current?.scrollIntoView({ block: "center" });
     const update = () => {
       map.getSource<gl.GeoJSONSource>("walking-halo")?.setData(buildWalkingHaloGeoJson(lat, lon, accuracy));
@@ -216,7 +229,12 @@ export default function BinMap(props: BinMapProps) {
     const map = mapRef.current;
     if (!map || viewMode === currentMode.current) return;
     currentMode.current = viewMode;
-    const target = { center: map.getCenter(), ...camera(viewMode === "cozy3d", map.getZoom()) };
+    const cozy = viewMode === "cozy3d";
+    const nearest = cozy ? nearbyBins(map, latest.current.markers)[0] : undefined;
+    const target = {
+      center: nearest ? [nearest.lng, nearest.lat] as [number, number] : map.getCenter(),
+      ...camera(cozy, cozy ? 16.5 : map.getZoom()),
+    };
     map.setStyle(styleFor(latest.current), { diff: false });
     if (reducedMotion()) map.jumpTo(target);
     else map.easeTo(target);
@@ -248,8 +266,7 @@ export default function BinMap(props: BinMapProps) {
     if (!map) return;
     const setup = () => {
       if (latest.current.viewMode === "cozy3d") {
-        registerCozySprites(map);
-        applyCozyLevelPaint(map, latest.current.activeLevel);
+        applyMapDiorama(map, latest.current.activeLevel);
         updateDecor(map, latest.current);
       }
       if (map.getSource("dropoffs")) return;
@@ -314,8 +331,16 @@ export default function BinMap(props: BinMapProps) {
     };
     bindEvents();
     map.on("style.load", setup);
+    const watchZoom = () => {
+      const next = latest.current.viewMode === "cozy3d" && map.getZoom() < 16;
+      setWide(prev => prev === next ? prev : next);
+    };
+    map.on("zoom", watchZoom);
     map.on("moveend", () => {
-      if (latest.current.viewMode === "cozy3d") updateDecor(map, latest.current);
+      watchZoom();
+      if (latest.current.viewMode !== "cozy3d") return;
+      updateDecor(map, latest.current);
+      setActorBins(nearbyBins(map, latest.current.markers));
     });
     if (map.isStyleLoaded()) setup();
   }, []);
@@ -328,8 +353,20 @@ export default function BinMap(props: BinMapProps) {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (map?.getLayer("cozy-bldg-base")) applyCozyLevelPaint(map, activeLevel);
-  }, [activeLevel]);
+    const cozy = viewMode === "cozy3d";
+    setActorsVisible(cozy);
+    setActorsLevel(activeLevel);
+    if (!map) return;
+    setActorBins(nearbyBins(map, markers));
+    if (!cozy) return;
+    applyMapDiorama(map, activeLevel);
+    const nearest = nearbyBins(map, markers)[0];
+    if (!nearest || map.getBounds().contains([nearest.lng, nearest.lat])) return;
+    const zoom = map.getZoom() < 16 ? 16.5 : map.getZoom();
+    const target = { center: [nearest.lng, nearest.lat] as [number, number], ...camera(true, zoom) };
+    if (reducedMotion()) map.jumpTo(target);
+    else map.easeTo(target);
+  }, [viewMode, activeLevel, markers]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -351,8 +388,9 @@ export default function BinMap(props: BinMapProps) {
       </>}
     </div>, content)}
     {error && <span role="status">지도를 모두 표시하지 못했어요. 역 검색과 목록을 이용해 주세요.</span>}
-    <div className={`bin-map-wrap${viewMode === "cozy3d" ? " is-cozy3d" : ""}`}>
+    <div className={`bin-map-wrap${viewMode === "cozy3d" ? " is-cozy3d" : ""}${wide ? " is-worldmap" : ""}`}>
       <div className="bin-map" aria-label="서울 수거함 지도" ref={host} hidden={error && !mapRef.current} />
+      <div className="diorama-stage" ref={stageRef} />
       <div className="map-petal-layer" aria-hidden="true" style={{ pointerEvents: "none" }} ref={petals} />
       <Controls {...props} />
     </div>

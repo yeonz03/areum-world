@@ -5,12 +5,26 @@
 }
 .town-screen { gap: 18px; }
 .clean-card .card-h, .eco-card .card-h { margin: 0; }
-.clean-head, .clean-ticks {
+.clean-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 4px;
+}
+.clean-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.clean-bar .clean-meter { grid-column: 1 / -1; }
+.clean-bar-label,
+.clean-bar-pct {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  word-break: keep-all;
 }
 .lv-badge, .region-pill {
   display: inline-flex;
@@ -34,6 +48,7 @@
   height: 24px;
   border-width: var(--px);
 }
+.town-screen [role="dialog"] { z-index: 120 !important; }
 .clean-meter-fill, .stats-bar-fill {
   display: block;
   max-width: 100%;
@@ -41,9 +56,9 @@
   background: var(--green);
   box-shadow: inset 0 -3px 0 var(--green-d);
 }
-.clean-ticks {
-  color: var(--sub);
-  font: 500 12px/18px var(--f);
+.clean-meter-fill { transition: width 240ms ease; }
+@media (prefers-reduced-motion: reduce) {
+  .clean-meter-fill { transition: none; }
 }
 .community-box {
   padding: 12px;
@@ -102,3 +117,21 @@
   line-height: 22px;
 }
 .help-list li::marker { color: var(--green-t); }
+.help-preview {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
+  gap: 8px;
+  margin: 16px 0;
+  padding: 0;
+  border: 0;
+}
+.help-preview legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font: 700 14px/20px var(--f);
+}
+.help-preview .chip.on { grid-column: 1 / -1; }
+.help-attribution {
+  color: var(--sub);
+  font: 500 12px/18px var(--f);
+}

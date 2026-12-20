@@ -1,6 +1,6 @@
 import type { AwRegion, AwSummary } from "@/domain/awData";
 import type { CommunityStatsSnapshot } from "@/domain/communityStats";
-import { TOWN_LEVEL_THRESHOLDS, type TownLevelMeta } from "@/domain/townLevel";
+import type { TownLevelMeta } from "@/domain/townLevel";
 
 interface CleanlinessCardProps {
   aw: AwSummary;
@@ -11,26 +11,32 @@ interface CleanlinessCardProps {
   community: CommunityStatsSnapshot;
 }
 
+function meterPct(level: number, progressPct: number): number {
+  if (level >= 5) return 100;
+  return Math.min(100, level * 20 + progressPct / 5);
+}
+
 export function CleanlinessCard({ aw, region, realLevel, activeLevel, isPreviewing, community }: CleanlinessCardProps) {
   const milestone = realLevel.nextMinDisposals === null
     ? "최고 단계 달성"
     : `${realLevel.nextMinDisposals}회에 Lv.${realLevel.level + 1}`;
+  const width = meterPct(activeLevel.level, activeLevel.progressPct);
+  const percent = Math.round(width);
 
   return (
     <section className="card clean-card" aria-labelledby="clean-title">
-      <div className="clean-head">
-        <h2 className="card-h" id="clean-title">얼마나 깨끗해졌는지</h2>
-        <span className="lv-badge">Lv.{activeLevel.level}{isPreviewing && " (미리보기)"}</span>
-        <span className="region-pill">{region.sigungu}{region.isDemo && " (예시)"}</span>
-      </div>
-      <div>
+      <div className="clean-bar">
+        <h2 className="card-h clean-bar-label" id="clean-title">
+          얼마나 깨끗해졌는지 · Lv.{activeLevel.level}{isPreviewing && " (미리보기)"}
+        </h2>
+        <span className="clean-bar-pct">{percent}%</span>
         <div className="clean-meter" role="progressbar" aria-labelledby="clean-title"
-          aria-valuenow={activeLevel.cleanlinessPct} aria-valuemin={0} aria-valuemax={100}>
-          <div className="clean-meter-fill" style={{ width: `${activeLevel.cleanlinessPct}%` }} />
+          aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+          <div className="clean-meter-fill" style={{ width: `${width}%` }} />
         </div>
-        <div className="clean-ticks">
-          {TOWN_LEVEL_THRESHOLDS.map(({ level }) => <span key={level}>Lv.{level}</span>)}
-        </div>
+      </div>
+      <div className="clean-head">
+        <span className="region-pill">{region.sigungu}{region.isDemo && " (예시)"}</span>
       </div>
       <small>배출 완료 {aw.disposals}회 · {milestone} · {activeLevel.description}</small>
       <section className="community-box" aria-labelledby="stats-title">

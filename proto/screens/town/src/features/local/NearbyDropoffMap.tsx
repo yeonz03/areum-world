@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   binDistance, DEFAULT_KIND, DROPOFF_KIND_META, loadBins, loadDirectory, movePin, nearestBins, PIN_DEBOUNCE_MS, restorePin, SEARCH_RADIUS_M,
   type OfficialDirectory as Directory,
@@ -30,9 +30,10 @@ export interface NearbyDropoffMapProps {
   onSelectPreviewLevel: (level: TownLevel | null) => void;
   onOpenAtlas: () => void;
   onOpenHelp: () => void;
+  belowMap?: ReactNode;
 }
 
-export function NearbyDropoffMap(props: NearbyDropoffMapProps) {
+export function NearbyDropoffMap({ belowMap, ...props }: NearbyDropoffMapProps) {
   const [pin, setPin] = useState(restorePin);
   const [preview, setPreview] = useState<LocateFix>();
   const position = preview ?? pin.current;
@@ -161,6 +162,7 @@ export function NearbyDropoffMap(props: NearbyDropoffMapProps) {
           markers={markers} editing={editing} official={official}
           onPick={({ lat, lon }) => apply({ source: "manual", lat, lon })} />
       </Suspense>
+      {belowMap}
       {editing && <strong role="status">지도에서 원하는 곳을 눌러 주세요.</strong>}
       {official && <button type="button" className="btn" onClick={() => setOfficial(null)}>전체 목록의 위치 보기 닫기</button>}
       {summary && <strong role="status">{summary}</strong>}

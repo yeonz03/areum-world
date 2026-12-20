@@ -33,8 +33,6 @@ export function TownScreen() {
 
   return (
     <div className="town-screen">
-      <CleanlinessCard aw={aw} region={region} realLevel={realLevel} activeLevel={activeLevel}
-        isPreviewing={previewLevel !== null} community={community} />
       <NearbyDropoffMap
         defaultCenter={defaultCenter}
         regionLabel={region.sigungu}
@@ -49,9 +47,11 @@ export function TownScreen() {
         onSelectPreviewLevel={setPreviewLevel}
         onOpenAtlas={() => setPopup("atlas")}
         onOpenHelp={() => setPopup("help")}
+        belowMap={<CleanlinessCard aw={aw} region={region} realLevel={realLevel} activeLevel={activeLevel}
+          isPreviewing={previewLevel !== null} community={community} />}
       />
       <EcoImpactCard aw={aw} />
-      <TownPopups open={popup} onClose={() => setPopup(null)} aw={aw} realLevel={realLevel} />
+      <TownPopups open={popup} onClose={() => setPopup(null)} aw={aw} realLevel={realLevel.level} onPreviewLevel={setPreviewLevel} />
     </div>
   );
 }

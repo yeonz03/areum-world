@@ -48,21 +48,39 @@
     linear-gradient(#dff4ff99, transparent 32%),
     linear-gradient(90deg, #b9afd729, transparent 14% 86%, #abb48129);
 }
+.diorama-stage {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
 .bin-map-wrap .bin-map {
   width: 100%;
   height: 100%;
   font: 12px/1.5 var(--f);
 }
 .bin-map .maplibregl-ctrl-top-right { top: 56px; }
-.bin-map .maplibregl-popup { z-index: 6; }
-.map-overlay-top, .map-level-dock {
-  position: absolute;
-  inset-inline: 8px;
-  z-index: 5;
-  display: flex;
-  pointer-events: none;
+.bin-map .maplibregl-popup { z-index: 120 !important; }
+.bin-map .maplibregl-control-container,
+.bin-map .maplibregl-ctrl-top-right,
+.bin-map .maplibregl-ctrl-group,
+.map-mode-btn,
+.map-icon-btn {
+  z-index: 60 !important;
+}
+.bin-map .maplibregl-ctrl-attrib,
+.bin-map .maplibregl-ctrl-attrib-button,
+.map-level-dock {
+  display: none;
 }
 .map-overlay-top {
+  position: absolute;
+  inset-inline: 8px;
+  z-index: 60 !important;
+  display: flex;
+  pointer-events: none;
   top: 8px;
   align-items: flex-start;
   justify-content: space-between;
@@ -72,10 +90,6 @@
   display: flex;
   justify-content: center;
   gap: 4px;
-}
-.map-level-dock {
-  bottom: 56px;
-  justify-content: center;
 }
 .map-level-bar {
   flex-wrap: nowrap;
@@ -87,7 +101,7 @@
   border: 2px solid var(--ol);
 }
 .map-lv-chip { flex: none; white-space: nowrap; }
-.map-mode-btn, .map-icon-btn, .map-lv-chip {
+.map-mode-btn, .map-icon-btn, .map-lv-chip, .preview-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -101,6 +115,11 @@
   pointer-events: auto;
 }
 .map-mode-btn { padding-inline: 8px; }
+.preview-badge {
+  padding-inline: 8px;
+  border-radius: 0;
+  background: var(--amber-l);
+}
 .map-icon-btn { width: 44px; height: 44px; }
 .map-lv-chip.reset { background: var(--amber-l); }
 .map-mode-btn.on, .map-lv-chip.on {
@@ -114,8 +133,13 @@
 .map-petal-layer {
   position: absolute;
   inset: 0;
+  isolation: isolate;
   z-index: 4;
   pointer-events: none;
+}
+.bin-map .maplibregl-ctrl { z-index: 60 !important; }
+.bin-map-wrap.is-worldmap::after {
+  background: radial-gradient(ellipse at center, transparent 58%, rgba(214, 236, 255, 0.55) 100%);
 }
 .map-petal {
   position: absolute;
