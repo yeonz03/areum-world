@@ -53,6 +53,9 @@ for (const s of Object.values(SHAPES)) s.ext = s.round ? Math.max(...[0, .3, .6,
 
 // 기본 카메라가 오른쪽 앞(x .35, z 1)에서 보므로, 사진 정면을 그쪽으로 살짝 돌린다
 const FACE_TURN = Math.atan2(.35, 1);
+// 둥근 라벨의 절취선(이음새): 정면에서 60° 옆, 카메라에 보이는 쪽. 그림 가운데(이름)는 정면에 오도록 텍스처를 1/3 민다
+const LABEL_SEAM = FACE_TURN + Math.PI / 3;
+const LABEL_SHIFT = -1 / 3;
 // 봉지 겉면: 앞(+1)·뒤(-1) 면을 격자로 만들고, 위아래 밀봉 띠에는 톱니 가장자리와 주름을 넣는다
 function pouchSurface({ x0 = -POUCH.hx, x1 = POUCH.hx, y0 = 0, y1 = POUCH.h, sides = [1, -1], lift = 0, real = true } = {}) {
   const nx = 60, ny = 80, pos = [], uv = [], idx = [];
@@ -160,7 +163,7 @@ function roleGeometry(role, shape, S, n, real) {
     case 'sleeve': {
       const [lo, hi] = role === 'label' ? (S.labelBand ?? [.3, .62]) : [.22, .5];
       const y0 = lo * h + n * .22, y1 = hi * h + n * .22, yc = (y0 + y1) / 2;
-      if (S.round) return new THREE.CylinderGeometry(S.R(y1) * 1.015, S.R(y0) * 1.015, y1 - y0, 96, 1, true, Math.PI + FACE_TURN).translate(0, yc, 0);
+      if (S.round) return new THREE.CylinderGeometry(S.R(y1) * 1.015, S.R(y0) * 1.015, y1 - y0, 96, 8, true, role === 'label' ? LABEL_SEAM : Math.PI + FACE_TURN).translate(0, yc, 0);
       if (S.pouch) return pouchSurface({ x0: -S.hx * .62, x1: S.hx * .62, y0, y1, sides: [1], lift: .008, real });
       if (role === 'sleeve') return new THREE.BoxGeometry(S.hx * 2 + .02, y1 - y0, S.hz * 2 + .02).translate(0, yc, 0);
       return new THREE.BoxGeometry(S.hx * 1.5, y1 - y0, .015).translate(0, yc, S.hz + .008);
@@ -273,7 +276,7 @@ function labelTexture(color, text) {
   g.textAlign = 'center'; // 텍스처 가운데가 병 정면(카메라 쪽)
   g.fillText(text.slice(0, 10), 512, 152);
   g.setLineDash([10, 8]); g.strokeStyle = '#444'; g.lineWidth = 3;
-  g.beginPath(); g.moveTo(1010, 0); g.lineTo(1010, 256); g.stroke();
+  g.beginPath(); g.moveTo(683, 0); g.lineTo(683, 256); g.stroke(); // 절취선: 둥근 라벨의 이음새 자리(2/3)
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 }
@@ -313,6 +316,7 @@ function realMaterial(part, role, item, crop, round, pouch = false, shape = '') 
   const m = `${part.material} ${part.name}`.toLowerCase();
   if (role === 'label' || role === 'sleeve') {
     const map = crop ? (round ? wrapTexture(crop) : toTexture(crop)) : role === 'label' ? labelTexture(color, item) : null;
+    if (map && round && role === 'label') { map.wrapS = THREE.RepeatWrapping; map.offset.x = LABEL_SHIFT; }
     if (map) return new THREE.MeshStandardMaterial({ map, roughness: .4, side: THREE.DoubleSide });
   }
   if (role === 'body' && pouch && !crop) {
@@ -345,7 +349,7 @@ const ease = (t) => t * t * (3 - 2 * t);
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
 const seg = (t, a, b) => clamp01((t - a) / (b - a)); // 전체 진행 t에서 [a,b] 구간 진행
 // 내용물(투명한 병·컵만 보인다). 투과 재질 너머로 보이도록 불투명 재질을 쓴다
-const FILL_LOOK = { water: '#6fb8e8', drink: '#dcebf0', ice: '#6b4126', milk: '#fbfbf7', soup: '#c8501e' };
+const FILL_LOOK = { water: '#3f9be0', drink: '#dcebf0', ice: '#6b4126', milk: '#fbfbf7', soup: '#c8501e' };
 const FILL_LEVEL = { bottle: .72, glass: .62, cup: .8 };
 // 비울 때 떨어지는 방울 색
 const DROP_LOOK = { water: '#7cc0ea', drink: '#cfe3ea', ice: '#6b4126', milk: '#ffffff', soup: '#c8501e' };
@@ -353,13 +357,16 @@ const DROP_LOOK = { water: '#7cc0ea', drink: '#cfe3ea', ice: '#6b4126', milk: '#
 function fillMesh(kind, S, fill) {
   const lvl = FILL_LEVEL[kind];
   if (!lvl || !fill) return null;
-  const top = S.h * lvl, pts = [[0, .04]];
-  for (let y = .04; y <= top + 1e-6; y += .02) pts.push([S.R(Math.min(y, S.h)) * .9, y]);
-  pts.push([0, top]);
-  const m = new THREE.Mesh(lathe(pts), new THREE.MeshStandardMaterial({ color: FILL_LOOK[fill] ?? '#9fd0ee', roughness: .15, side: THREE.DoubleSide }));
+  const top = S.h * lvl, inner = S.h * .95, pts = [[0, .04]];
+  for (let y = .04; y <= inner + 1e-6; y += .02) pts.push([S.R(Math.min(y, S.h)) * .9, y]);
+  pts.push([0, inner]);
+  // 액체 표면 = 세계 좌표의 수평면. 기울여도 표면은 수평이고, 높이(constant)만 바꾼다
+  const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), top);
+  const m = new THREE.Mesh(lathe(pts), new THREE.MeshStandardMaterial({ color: FILL_LOOK[fill] ?? '#9fd0ee', roughness: .15, side: THREE.DoubleSide, clippingPlanes: [plane] }));
+  m.userData = { plane, lvl };
   if (fill === 'ice') { // 얼음 조각
     for (let k = 0; k < 6; k++) {
-      const cube = new THREE.Mesh(new RoundedBoxGeometry(.16, .16, .16, 2, .03), new THREE.MeshPhysicalMaterial({ color: '#eef8fc', roughness: .1, clearcoat: 1 }));
+      const cube = new THREE.Mesh(new RoundedBoxGeometry(.16, .16, .16, 2, .03), new THREE.MeshPhysicalMaterial({ color: '#eef8fc', roughness: .1, clearcoat: 1, clippingPlanes: [plane] }));
       const a = k * 2.1, r = .18 + (k % 2) * .1;
       cube.position.set(Math.cos(a) * r, top - .1 - (k % 3) * .2, Math.sin(a) * r);
       cube.rotation.set(a, a * .7, 0);
@@ -377,13 +384,13 @@ function curl(d, rr0) {
 function peelPrep(mesh, role, S) {
   const g = mesh.geometry, pos = g.attributes.position, orig = Float32Array.from(pos.array);
   const round = S.round && (role === 'label' || role === 'sleeve');
-  if (round) return { g, pos, orig, round, th0: Math.PI + FACE_TURN, uv: g.attributes.uv };
+  if (round) return { g, pos, orig, round, th0: role === 'label' ? LABEL_SEAM : Math.PI + FACE_TURN, uv: g.attributes.uv };
   // 평평한 부품: 라벨·스티커는 x 방향으로 앞(z)으로 들리고, 은박 뚜껑은 손잡이(+z) 쪽부터 위(y)로 들린다
   const lid = role === 'lid';
   const al = lid ? 2 : 0, nr = lid ? 1 : 2, dir = lid ? -1 : 1;
-  let min = Infinity, max = -Infinity;
-  for (let i = al; i < orig.length; i += 3) { min = Math.min(min, orig[i]); max = Math.max(max, orig[i]); }
-  return { g, pos, orig, round, al, nr, dir, min, max };
+  let min = Infinity, max = -Infinity, ymax = -Infinity;
+  for (let i = 0; i < orig.length; i += 3) { min = Math.min(min, orig[i + al]); max = Math.max(max, orig[i + al]); ymax = Math.max(ymax, orig[i + 1]); }
+  return { g, pos, orig, round, al, nr, dir, min, max, ymax, skew: lid ? 0 : .35 };
 }
 function peelAt(P, p) {
   const { pos, orig } = P, a = pos.array, rr0 = .045;
@@ -397,10 +404,10 @@ function peelAt(P, p) {
       a[i] = R2 * Math.sin(th); a[i + 2] = R2 * Math.cos(th);
     }
   } else {
-    const L = P.max - P.min, f = p * (L + .8);
+    const L = P.max - P.min, f = p * (L + .8 + P.skew);
     for (let i = 0; i < orig.length; i += 3) {
       for (let k = 0; k < 3; k++) a[i + k] = orig[i + k];
-      const v = orig[i + P.al], s = P.dir > 0 ? v - P.min : P.max - v;
+      const v = orig[i + P.al], s = (P.dir > 0 ? v - P.min : P.max - v) + P.skew * (P.ymax - orig[i + 1]); // 위 모서리부터 들린다
       if (s >= f) continue;
       const c = curl(f - s, rr0), along = f - c.back;
       a[i + P.al] = P.dir > 0 ? P.min + along : P.max - along;
@@ -412,16 +419,30 @@ function peelAt(P, p) {
   P.g.computeBoundingSphere();
 }
 
-// 몸통 찌그러뜨리기: 둘레를 따라 주름이 지며 안으로 꺼진다
-function crushAt(P, e) {
-  const { pos, orig } = P, a = pos.array;
+// 몸통 찌그러뜨리기 (y는 바닥 기준, oy는 몸통 안 자식 메시의 높이)
+// 캔: 위에서 눌려 키가 줄고 가운데가 불룩, 둘레에 마름모 주름. 병: 아코디언처럼 접히며 비틀린다
+const crushY = (kind, y, e) => y * (1 - (kind === 'can' ? .58 : .5) * e);
+function crushAt(P, e, kind, h) {
+  const { pos, orig } = P, a = pos.array, oy = P.oy ?? 0;
   for (let i = 0; i < orig.length; i += 3) {
-    const x = orig[i], y = orig[i + 1], z = orig[i + 2], phi = Math.atan2(x, z);
-    const k = 1 - e * (.1 + .12 * (.5 + .5 * Math.sin(7 * phi + 9 * y)));
-    a[i] = x * k; a[i + 2] = z * k;
+    const x = orig[i], z = orig[i + 2], yg = orig[i + 1] + oy;
+    const r = Math.hypot(x, z), phi = Math.atan2(x, z), u = Math.min(1, Math.max(0, yg / h));
+    let yn = crushY(kind, yg, e), k, tw = 0;
+    if (kind === 'can') {
+      const mid = Math.sin(Math.PI * u);
+      k = 1 + e * mid * (.1 + .07 * Math.sin(6 * phi + 10 * u));
+    } else {
+      const fold = Math.sin(2 * Math.PI * yg / .2);
+      yn += .02 * e * fold;
+      k = 1 + e * (.09 * fold - .07 * (.5 + .5 * Math.sin(3 * phi + 5 * yg))) * Math.min(1, r / .3);
+      tw = .55 * e * u;
+    }
+    const r2 = r * k, ph = phi + tw;
+    a[i] = r2 * Math.sin(ph); a[i + 1] = yn - oy; a[i + 2] = r2 * Math.cos(ph);
   }
   pos.needsUpdate = true;
   P.g.computeVertexNormals();
+  P.g.computeBoundingSphere();
 }
 
 // ---------- 보기 ----------
@@ -433,6 +454,7 @@ export function createMeshViewer(canvas, overlay) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.localClippingEnabled = true; // 내용물 수평 표면
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
@@ -469,13 +491,58 @@ export function createMeshViewer(canvas, overlay) {
   }
   const dropGeo = new THREE.SphereGeometry(.035, 10, 8);
   const iceGeo = new RoundedBoxGeometry(.1, .1, .1, 2, .02);
-  function spawnDrop(at, fill) {
-    const ice = fill === 'ice' && Math.random() < .35;
+  function spawnDrop(at, fill, vel = null, iceChance = .35) {
+    const ice = fill === 'ice' && Math.random() < iceChance;
     const m = new THREE.Mesh(ice ? iceGeo : dropGeo, new THREE.MeshStandardMaterial({ color: ice ? '#eef8fc' : DROP_LOOK[fill] ?? '#7cc0ea', roughness: .1, transparent: true }));
     m.position.copy(at);
     world.group.add(m);
-    drops.push({ m, v: new THREE.Vector3(-.6 - Math.random() * .5, -.2, (Math.random() - .5) * .4), born: performance.now() });
+    if (!ice) m.scale.setScalar(.5 + Math.random() * .7);
+    drops.push({ m, v: vel ?? new THREE.Vector3(-.6 - Math.random() * .5, -.2, (Math.random() - .5) * .4), born: performance.now() });
   }
+  // 물줄기: 입구에서 포물선으로 떨어지는 관. 매 프레임 새로 만든다. 바닥에 닿은 곳에 물결과 튀는 방울
+  let stream = null, ripples = [], lastRipple = 0;
+  const G = new THREE.Vector3(0, -9, 0);
+  function setStream(from, vel, flow, fill) {
+    if (!stream) {
+      stream = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: DROP_LOOK[fill] ?? '#7cc0ea', roughness: .05, transparent: true, opacity: .85 }));
+      world.group.add(stream);
+    }
+    if (flow <= .02) { stream.visible = false; return null; }
+    stream.visible = true;
+    const pts = [];
+    for (let k = 0; k <= 24; k++) {
+      const t = k * .018, q = from.clone().addScaledVector(vel, t).addScaledVector(G, .5 * t * t);
+      if (q.y <= .01) { q.y = .01; pts.push(q); break; }
+      pts.push(q);
+    }
+    if (pts.length < 2) return null;
+    stream.geometry.dispose();
+    stream.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, .012 + .035 * Math.sqrt(flow), 10, false);
+    return pts[pts.length - 1];
+  }
+  function splash(at, fill, now) {
+    for (let k = 0; k < 2; k++) {
+      const a = Math.random() * Math.PI * 2, sp = .6 + Math.random() * .9;
+      spawnDrop(at.clone().setY(.03), fill, new THREE.Vector3(Math.cos(a) * sp, 1.2 + Math.random() * 1.2, Math.sin(a) * sp), .15);
+    }
+    if (now - lastRipple > 220) {
+      lastRipple = now;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(.06, .085, 32), new THREE.MeshBasicMaterial({ color: DROP_LOOK[fill] ?? '#7cc0ea', transparent: true, opacity: .7, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2; ring.position.copy(at).setY(.012);
+      world.group.add(ring);
+      ripples.push({ ring, born: now });
+    }
+  }
+  function stepRipples(now) {
+    ripples = ripples.filter((r) => {
+      const age = (now - r.born) / 1000;
+      r.ring.scale.setScalar(1 + age * 7);
+      r.ring.material.opacity = .7 * (1 - age / .9);
+      if (age > .9) { r.ring.removeFromParent(); r.ring.geometry.dispose(); r.ring.material.dispose(); return false; }
+      return true;
+    });
+  }
+
   let last = performance.now();
   function stepDrops(now) {
     const dt = Math.min(.05, (now - last) / 1000); last = now;
@@ -491,12 +558,12 @@ export function createMeshViewer(canvas, overlay) {
 
   function disposeWorld() {
     for (const t of tweens) t.resolve();
-    tweens = []; drops = [];
+    tweens = []; drops = []; ripples = []; stream = null;
     if (!world) return;
     scene.remove(world.group);
     world.group.traverse((o) => {
       if (o.geometry && o.geometry !== dropGeo && o.geometry !== iceGeo) o.geometry.dispose();
-      if (o.material) { o.material.map?.dispose(); o.material.dispose(); }
+      for (const m of [o.material].flat()) if (m) { m.map?.dispose(); m.dispose(); }
       if (o.isCSS2DObject) o.element.remove();
     });
     world = null;
@@ -558,6 +625,13 @@ export function createMeshViewer(canvas, overlay) {
         const decal = new THREE.Mesh(new THREE.PlaneGeometry(S.hx * 2 * .96, S.h * .94), new THREE.MeshStandardMaterial({ map: toTexture(crop), roughness: .5 }));
         decal.position.set(0, S.h / 2, S.hz + .004);
         mesh.add(decal);
+      }
+      if (role === 'label' && S.round) { // 둥근 라벨: 바깥은 인쇄, 안쪽은 흰 접착면 (같은 모양을 공유해 함께 말린다)
+        mesh.material.side = THREE.FrontSide;
+        mesh.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: '#f3f1ea', roughness: .7, side: THREE.BackSide })));
+      } else if (role === 'label' && geo.type === 'BoxGeometry') { // 평평한 스티커: 뒷면(-z)만 흰 종이
+        const back = new THREE.MeshStandardMaterial({ color: '#f3f1ea', roughness: .7 });
+        mesh.material = [0, 1, 2, 3, 4, 5].map((k) => (k === 5 ? back : mesh.material));
       }
       let fill = null;
       if (role === 'body') { fill = fillMesh(kind, S, item.fill); if (fill) mesh.add(fill); }
@@ -648,35 +722,57 @@ export function createMeshViewer(canvas, overlay) {
 
   function mouthOf(b) {
     const { S, kind, parts } = b;
+    if (kind === 'can') return new THREE.Vector3(0, S.h, .13); // 따개 구멍
+    if (S.round) return new THREE.Vector3(0, S.h, 0); // 병목·컵 위
     const cap = [...parts.values()].find((p) => p.role === 'cap');
-    if (cap) return cap.home.clone();
-    if (kind === 'can') return new THREE.Vector3(0, S.h, .13);
+    if (cap) return cap.home.clone(); // 우유팩 주둥이·파우치 마개 자리
     return new THREE.Vector3(0, S.h, 0);
   }
 
   async function empty(ctx, b) {
     const { root, S } = b;
     const caps = [...b.parts.values()].filter((p) => p.role === 'cap' && !p.gone); // 닫아서 버릴 뚜껑은 잠깐 열었다 닫는다
-    const fill = b.body?.fill;
+    const fill = b.body?.fill, plane = fill?.userData.plane, lvl = fill?.userData.lvl ?? .7;
     // 몸통 가운데를 축으로 기울인다 (바닥을 뚫지 않게)
     const ang = 1.95, hc = S.h / 2;
     const tilt = (a, up) => { root.rotation.z = a; root.position.set(hc * Math.sin(a), hc - hc * Math.cos(a) + up, 0); };
-    await tween(ctx, 400, (t) => { for (const c of caps) { c.pivot.position.y = c.home.y + .35 * ease(t); c.pivot.rotation.y = 3 * ease(t); } });
-    await tween(ctx, 700, (t) => { const e = ease(t); tilt(ang * e, .15 * e); });
     const mouth = mouthOf(b);
-    let lastDrop = 0;
-    await tween(ctx, 1300, (t) => {
-      if (fill) fill.scale.y = Math.max(.001, 1 - t);
+    const axis = new THREE.Vector3(), mw = new THREE.Vector3(), box = new THREE.Box3();
+    // 수평 표면 높이: 기울기에 따라 단면이 넓어지며 낮아지되, 입구보다 높을 수 없다
+    let left = 1;
+    const level = () => {
+      root.updateMatrixWorld(true);
+      mw.copy(mouth); root.localToWorld(mw);
+      if (!plane) return;
+      box.setFromObject(fill, false);
+      const a = Math.abs(root.rotation.z), c = root.position.y + hc;
+      const full = c + (lvl - .5) * (S.h * Math.abs(Math.cos(a)) + 2 * S.ext * Math.sin(a));
+      plane.constant = box.min.y + (Math.min(full, mw.y - .03) - box.min.y) * left;
+    };
+    const flowDir = () => axis.set(0, 1, 0).applyQuaternion(root.quaternion).multiplyScalar(.9);
+
+    await camTo(ctx, new THREE.Vector3(-S.h * .45, S.h * .35, 0), S.h * 1.4 + 2.8);
+    await tween(ctx, 400, (t) => { for (const c of caps) { c.pivot.position.y = c.home.y + .35 * ease(t); c.pivot.rotation.y = 3 * ease(t); } });
+    await tween(ctx, 900, (t) => { tilt(ang * ease(t), .15 * ease(t)); level(); });
+    const fillKind = b.item.fill;
+    let lastIce = 0;
+    await tween(ctx, 1600, (t) => {
+      left = 1 - t;
+      level();
+      if (ctx.instant) return;
       const now = performance.now();
-      if (!ctx.instant && t < .85 && now - lastDrop > 35) {
-        lastDrop = now;
-        root.updateMatrixWorld(true);
-        spawnDrop(root.localToWorld(tmp.copy(mouth)), b.item.fill);
+      const hit = setStream(mw, flowDir(), Math.pow(1 - t, .7), fillKind);
+      if (hit) splash(hit, fillKind, now);
+      if (fillKind === 'ice' && now - lastIce > 160 && t < .8) { // 얼음 조각이 굴러 나온다
+        lastIce = now;
+        spawnDrop(mw.clone(), 'ice', flowDir().multiplyScalar(1.3).add(new THREE.Vector3(0, .4, (Math.random() - .5) * .5)), 1);
       }
     });
+    if (stream) stream.visible = false;
     if (fill) fill.visible = false;
-    await tween(ctx, 600, (t) => { const e = ease(t); tilt(ang * (1 - e), .15 * (1 - e)); });
+    await tween(ctx, 700, (t) => { const e = ease(t); tilt(ang * (1 - e), .15 * (1 - e)); });
     await tween(ctx, 350, (t) => { for (const c of caps) { c.pivot.position.y = c.home.y + .35 * (1 - ease(t)); c.pivot.rotation.y = 3 * (1 - ease(t)); } });
+    await camHome(ctx);
   }
 
   function moveBy(ctx, p, ms, dy, spin = 0, dx = 0) {
@@ -692,15 +788,19 @@ export function createMeshViewer(canvas, overlay) {
   }
 
   async function crush(ctx, b, p) {
-    // 몸통과 인쇄 띠(캔)를 같이 찌그러뜨린다. 내용물은 이미 비웠다
+    // 몸통과 인쇄 띠(캔)를 같이 찌그러뜨린다. 내용물은 이미 비웠다. 붙여 둔 뚜껑·따개는 줄어든 높이를 따라 내려간다
     const Ps = [];
-    p.mesh.traverse((o) => { if (o.isMesh && o !== p.fill) Ps.push({ g: o.geometry, pos: o.geometry.attributes.position, orig: Float32Array.from(o.geometry.attributes.position.array), o }); });
-    const hy = p.home.y;
-    await tween(ctx, 900, (t) => {
+    p.mesh.traverse((o) => {
+      if (!o.isMesh || o === p.fill || o.parent === p.fill) return;
+      const oy = o === p.mesh ? 0 : o.position.y;
+      Ps.push({ g: o.geometry, pos: o.geometry.attributes.position, orig: Float32Array.from(o.geometry.attributes.position.array), oy });
+    });
+    const riders = p.pivot.children.filter((c) => c !== p.mesh).map((c) => ({ c, y0: c.position.y }));
+    const kind = b.kind === 'can' ? 'can' : 'bottle';
+    await tween(ctx, 1200, (t) => {
       const e = ease(t);
-      if (b.S.round) for (const P of Ps) crushAt(P, e);
-      p.pivot.scale.y = 1 - .55 * e;
-      p.pivot.position.y = hy * (1 - .55 * e);
+      for (const P of Ps) crushAt(P, e, kind, b.S.h);
+      for (const r of riders) r.c.position.y = crushY(kind, r.y0 + p.home.y, e) - p.home.y;
     });
   }
 
@@ -728,8 +828,10 @@ export function createMeshViewer(canvas, overlay) {
     if (step.action === 'empty') return empty(ctx, b);
     const p = b.parts.get(step.partId);
     if (!p || p.gone) return;
+    const near = { peel: 2.9, crush: 3.2, flatten: 3.6, keep: 2.8 }[step.action] ?? 2.8;
+    await camTo(ctx, centerOf(p.pivot), near);
     switch (step.action) {
-      case 'keep': return keep(ctx, b, p);
+      case 'keep': await keep(ctx, b, p); return camHome(ctx);
       case 'unscrew': await moveBy(ctx, p, 1100, .4, Math.PI * 4); break;
       case 'pull': await moveBy(ctx, p, 800, p.role === 'sleeve' ? b.S.h * .9 : p.role === 'straw' ? 1.1 : .5); break;
       case 'strip': await moveBy(ctx, p, 700, .45, .3); break;
@@ -738,7 +840,7 @@ export function createMeshViewer(canvas, overlay) {
       case 'flatten': await flatten(ctx, b, p); break;
       default: break;
     }
-    await fly(ctx, p);
+    await Promise.all([camHome(ctx), fly(ctx, p)]);
   }
 
   function fit() {
@@ -749,7 +851,21 @@ export function createMeshViewer(canvas, overlay) {
     camera.position.copy(center).addScaledVector(new THREE.Vector3(.35, .45, 1).normalize(), dist);
     controls.target.copy(center);
     controls.update();
+    home = { pos: camera.position.clone(), target: controls.target.clone() };
   }
+  let home = null;
+  function camTo(ctx, target, dist, ms = 650) {
+    if (ctx.instant) return Promise.resolve();
+    const p0 = camera.position.clone(), t0 = controls.target.clone();
+    const dir = new THREE.Vector3(.35, .45, 1).normalize();
+    const p1 = target.clone().addScaledVector(dir, dist);
+    return tween(ctx, ms, (t) => { const e = ease(t); controls.target.lerpVectors(t0, target, e); camera.position.lerpVectors(p0, p1, e); });
+  }
+  function camHome(ctx, ms = 700) {
+    if (ctx.instant || !home) return Promise.resolve();
+    return camTo(ctx, home.target, home.pos.distanceTo(home.target), ms);
+  }
+  const centerOf = (o) => new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
 
   // 선반에서 물건 누르기 (드래그·두 손가락 제스처는 무시)
   const ray = new THREE.Raycaster();
@@ -781,7 +897,7 @@ export function createMeshViewer(canvas, overlay) {
   renderer.setAnimationLoop((now) => {
     if (!running || !resize()) return;
     stepTweens(now);
-    if (world) stepDrops(now);
+    if (world) { stepDrops(now); stepRipples(now); }
     controls.update();
     renderer.render(scene, camera);
     css.render(scene, camera);
