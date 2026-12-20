@@ -43,9 +43,9 @@ function showTab(cat) {
   viewer.showShelf(list.map((i) => ({ item: EXAMPLES[i], index: i })));
   url({ tab: cat });
   $('summary').textContent = `${cat}에 버리는 물건 ${list.length}가지`;
-  $('hint').textContent = '물건을 누르면 분해하는 모습을 보여 줘요';
+  $('hint').textContent = '물건을 누르거나 돌려 보세요';
   $('playbar').hidden = $('stepbox').hidden = $('to-disposal').hidden = true;
-  $('info').innerHTML = `<p>${list.map((i) => esc(EXAMPLES[i].item)).join(' · ')}</p><p class="muted">드래그하면 돌려 볼 수 있어요.</p>`;
+  $('info').innerHTML = ''; $('info').hidden = true; // 물건 이름은 그림 위 이름표에 이미 있다
 }
 
 async function openThing(i, from = 0) {
@@ -102,6 +102,7 @@ function render() {
   $('pause').hidden = finished;
   $('pause').textContent = paused ? '이어서' : '멈춤';
   $('pause').setAttribute('aria-pressed', String(paused));
+  $('info').hidden = false;
   $('info').innerHTML = finished
     ? `<h3>${esc(item.item)} 분해 끝!</h3><p>${esc(item.summary)}</p><p class="muted">부품마다 맞는 수거함에 들어갔어요.</p>`
     : stepCard(steps[playing >= 0 ? playing : done]);
