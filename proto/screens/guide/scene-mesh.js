@@ -139,8 +139,8 @@ function bodyGeometry(shape, S, real) {
       pts.push([.15, 1.9]);
       return lathe(pts);
     }
-    case 'can': return lathe([[0, .06], [.26, .05], [.3, 0], [.37, .03], ...densify(CAN.slice(2).map(([y, r]) => [r, y])), [.3, CAN_TOP], [0, CAN_TOP - .01]]);
-    case 'cup': return lathe([[0, 0], [.4, 0], [.55, 1.4], [.535, 1.4], [.385, .02], [0, .02]]);
+    case 'can': return lathe([[0, .06], [.26, .05], [.3, 0], [.37, .03], ...densify(CAN.slice(2).map(([y, r]) => [r, y])), [.32, CAN_TOP - .02], [0, CAN_TOP - .06]]); // 윗면은 canTopGroup
+    case 'cup': return lathe([[0, .012], [.36, 0], [.4, .015], [.55, 1.39], [.566, 1.398], [.568, 1.412], [.552, 1.418], [.538, 1.405], [.385, .03], [0, .03]]); // 입구는 둥글게 말린 테두리
     case 'pouch': return pouchSurface({ real });
     case 'glass': return lathe([[0, .05], [.24, .025], [.29, 0], ...GLASS.slice(1).map(([y, r]) => [r, y]), [.125, 2.09], [.122, 1.9]]);
     case 'ramen': return lathe([[0, 0], [.38, 0], [.52, .95], [.555, .955], [.555, .975], [.53, .98], [.505, .95], [.37, .03], [0, .03]]);
@@ -199,7 +199,7 @@ function roleGeometry(role, shape, S, n, real) {
           [f + .01, h + .075], [f - .01, h + .16], [f - .06, h + .2], [f - .15, h + .215], [-.37, h + .22],
         ], TRAY.hx, TRAY.hz, TRAY.r);
       }
-      if (shape === 'cup') return lathe([[0, .16], [.25, .14], [.4, .08], [.58, .03], [.58, 0], [0, 0]]).translate(0, h, 0);
+      if (shape === 'cup') return lathe([[.555, -.035], [.578, -.03], [.588, .01], [.584, .035], [.56, .045], [.53, .04], [.515, .06], [.49, .075], [.1, .075], [.085, .095], [.05, .1], [0, .1]]).translate(0, h, 0);
       if (S.round) return new THREE.CylinderGeometry(S.R(h) * 1.04, S.R(h) * 1.04, .08, 96).translate(0, h + .04, 0);
       if (!S.pouch) return new RoundedBoxGeometry(S.hx * 2 + .05, .1, S.hz * 2 + .05, 3, .03).translate(0, h + .05, 0);
       return roleGeometry('cap', shape, S, n, real);
@@ -217,7 +217,7 @@ function roleGeometry(role, shape, S, n, real) {
       return new THREE.BoxGeometry(S.hx * 1.5, y1 - y0, .015).translate(0, yc, S.hz + .008);
     }
     case 'straw':
-      return new THREE.CylinderGeometry(.04, .04, 1.25, 16).rotateZ(.2).translate(.16, h + .3, 0);
+      return new THREE.CylinderGeometry(.034, .034, 1.25, 20, 1, true).rotateZ(.2).translate(.16, h + .3, 0);
     case 'handle': {
       const cy = h * .55, edge = S.round ? S.R(cy) : S.hx;
       return new THREE.TorusGeometry(.24, .05, 16, 48, Math.PI).rotateZ(-Math.PI / 2).translate(edge - .02, cy, 0);
@@ -275,16 +275,88 @@ function tapeGeometry(S) {
   return g;
 }
 
-// 캔 윗면: 말린 테두리 + 오목한 뚜껑 + 따개
-function canTop(real) {
+// 캔 윗면 (실제 캔처럼): 바깥으로 말린 이중 테두리 → 안쪽 홈 → 살짝 오목한 뚜껑판(링 모양 보강 턱)
+// 위에 눈물방울 모양 절취선, 가운데 리벳, 리벳에 물린 고리형 따개(손가락 구멍 + 앞코)
+const CAN_TAB_Z = -.035; // 리벳 자리 (따개 앞코는 +z 절취선 쪽, 손가락 고리는 -z 쪽)
+const cleanAttrs = (g) => {
+  const c = g.index ? g.toNonIndexed() : g.clone();
+  if (!c.attributes.uv) c.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(c.attributes.position.count * 2), 2));
+  for (const k of Object.keys(c.attributes)) if (!['position', 'normal', 'uv'].includes(k)) c.deleteAttribute(k);
+  return c;
+};
+function canLid() {
   const y = CAN_TOP;
-  const rim = lathe([[0, y - .03], [.27, y - .03], [.29, y - .01], [.31, y + .04], [.335, y + .05], [.345, y + .03], [.33, y]]);
-  const tab = new RoundedBoxGeometry(.13, .014, .24, 2, .006).translate(0, y - .015, .07);
-  const hole = new THREE.TorusGeometry(.035, .012, 8, 24).rotateX(Math.PI / 2).translate(0, y - .012, .13);
-  const rivet = new THREE.CylinderGeometry(.025, .025, .02, 16).translate(0, y - .02, -.02);
-  const parts = [rim, tab, hole, rivet].map((g) => (g.index ? g.toNonIndexed() : g));
-  for (const g of parts) { if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); }
-  return mergeGeometries(parts.map((g) => { const c = g.clone(); for (const k of Object.keys(c.attributes)) if (!['position', 'normal', 'uv'].includes(k)) c.deleteAttribute(k); return c; }));
+  return lathe([
+    [.33, y - .02], [.335, y + .01], [.345, y + .035], [.342, y + .05], [.33, y + .056], [.318, y + .048], // 말린 테두리(이중 시밍)
+    [.312, y + .02], [.3, y - .035], [.288, y - .042], [.278, y - .03], // 안쪽 홈(카운터싱크)
+    [.27, y - .022], [.235, y - .02], [.222, y - .012], [.208, y - .02], // 보강 턱
+    [.12, y - .026], [0, y - .03],
+  ]);
+}
+function canScore() { // 절취선: 리벳 앞쪽 눈물방울 모양 얕은 홈
+  const y = CAN_TOP - .02, z0 = CAN_TAB_Z + .06;
+  const pts = [];
+  for (let i = 0; i <= 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    const w = .075 * Math.sin(a / 2) ** .9; // 뒤가 뾰족하고 앞이 둥근
+    pts.push(new THREE.Vector3(Math.sin(a) * w, y, z0 + .1 - Math.cos(a) * .1));
+  }
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 96, .0045, 6, true);
+}
+function canPull() { // 고리형 따개: 납작한 판 + 손가락 구멍 + 리벳 구멍 둘레
+  const sh = new THREE.Shape();
+  const L1 = .2, L2 = .085, w = .072; // 리벳 뒤(고리 쪽) 길이, 앞코 길이, 반폭
+  sh.moveTo(-w * .75, L2 - .01);
+  sh.quadraticCurveTo(0, L2 + .03, w * .75, L2 - .01); // 앞코
+  sh.lineTo(w, -.02);
+  sh.bezierCurveTo(w * 1.12, -L1 * .6, w * .8, -L1, 0, -L1 - .005); // 고리 둘레
+  sh.bezierCurveTo(-w * .8, -L1, -w * 1.12, -L1 * .6, -w, -.02);
+  sh.closePath();
+  const ring = new THREE.Path(); // 손가락 구멍
+  ring.absellipse(0, -L1 * .62, w * .62, L1 * .3, 0, Math.PI * 2, true);
+  sh.holes.push(ring);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: .008, bevelEnabled: true, bevelThickness: .004, bevelSize: .006, bevelSegments: 2, curveSegments: 24 });
+  // 모양(x, y) → 캔 위(x, -z): 고리가 -z, 앞코가 +z. 손가락 끝 쪽이 살짝 들려 있다
+  g.rotateX(Math.PI / 2).rotateY(Math.PI);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) { const z = pos.getZ(i); if (z < -.06) pos.setY(i, pos.getY(i) + (-.06 - z) * .12); }
+  g.computeVertexNormals();
+  return g.translate(0, CAN_TOP - .014, CAN_TAB_Z);
+}
+function canRivet() {
+  return lathe([[0, CAN_TOP - .002], [.016, CAN_TOP - .004], [.022, CAN_TOP - .01], [.024, CAN_TOP - .02]]).translate(0, 0, CAN_TAB_Z);
+}
+// 하나로 합친 모양 (분리 부품으로 쓸 때)
+function canTop() {
+  return mergeGeometries([canLid(), canScore(), canPull(), canRivet()].map(cleanAttrs));
+}
+// 몸통에 붙는 윗면: 부분마다 재질이 다르다 (뚜껑판은 무광 알루미늄, 따개는 반짝, 절취선은 어둡게)
+function canTopGroup() {
+  const g = new THREE.Group();
+  const lidM = new THREE.MeshStandardMaterial({ color: '#aeb4bc', metalness: .85, roughness: .38, side: THREE.DoubleSide });
+  const tabM = new THREE.MeshStandardMaterial({ color: '#c4c9d0', metalness: .95, roughness: .2 });
+  const scoreM = new THREE.MeshStandardMaterial({ color: '#6b7078', metalness: .7, roughness: .5 });
+  for (const [geo, m] of [[canLid(), lidM], [canScore(), scoreM]]) {
+    const mesh = new THREE.Mesh(geo, m); mesh.castShadow = true; g.add(mesh);
+  }
+  // 따개는 리벳을 축으로 들린다 (피벗 = 리벳 자리)
+  const at = new THREE.Vector3(0, CAN_TOP - .012, CAN_TAB_Z);
+  const tab = new THREE.Group(); tab.position.copy(at); tab.userData.rideY = at.y; g.add(tab);
+  for (const geo of [canPull(), canRivet()]) {
+    const mesh = new THREE.Mesh(geo.translate(-at.x, -at.y, -at.z), tabM); mesh.castShadow = true; tab.add(mesh);
+  }
+  // 따면 절취선 안쪽이 눌려 들어가 까만 구멍이 생긴다
+  const tear = new THREE.Shape();
+  for (let i = 0; i <= 48; i++) {
+    const a = (i / 48) * Math.PI * 2, w = .072 * Math.sin(a / 2) ** .9;
+    const x = Math.sin(a) * w, z = CAN_TAB_Z + .16 - Math.cos(a) * .097;
+    if (i) tear.lineTo(x, -z); else tear.moveTo(x, -z);
+  }
+  const hole = new THREE.Mesh(new THREE.ShapeGeometry(tear, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#15171a' }));
+  hole.position.y = CAN_TOP - .019; hole.scale.set(.001, 1, .001); hole.visible = false;
+  g.add(hole);
+  g.userData.canTop = { tab, hole };
+  return g;
 }
 
 // 우유팩 앞면 인쇄(실사): 흰 바탕, 위쪽 색 띠, 품목 이름
@@ -302,6 +374,60 @@ function cartonPrint(accent, text) {
 }
 
 // 캔 인쇄(실사): 몸통 둘레에 감기는 색 띠와 품목 이름. 위아래 알루미늄은 남긴다
+// 컵홀더: 골판지 결(세로 골)과 가운데 작은 인쇄
+function sleevePrint(color) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = `#${color.getHexString()}`; g.fillRect(0, 0, 1024, 256);
+  for (let x = 0; x < 1024; x += 8) { g.fillStyle = 'rgba(0,0,0,.09)'; g.fillRect(x, 0, 3, 256); g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(x + 4, 0, 2, 256); }
+  g.fillStyle = 'rgba(60,35,20,.55)'; g.font = 'bold 54px -apple-system, "Apple SD Gothic Neo", sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('COFFEE', 512, 128);
+  g.strokeStyle = 'rgba(60,35,20,.45)'; g.lineWidth = 4; g.strokeRect(372, 78, 280, 100);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+// 컵라면 겉 인쇄 (상표 없이): 위 빨간 띠, 이름, 면 그림, 아래 띠
+function ramenPrint(text) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fbf6ec'; g.fillRect(0, 0, 1024, 512);
+  g.fillStyle = '#d7261e';
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(1024, 0); g.lineTo(1024, 120);
+  for (let x = 1024; x >= 0; x -= 64) g.quadraticCurveTo(x - 32, 150, x - 64, 120);
+  g.fill();
+  g.fillRect(0, 470, 1024, 42);
+  g.fillStyle = '#fff'; g.font = 'bold 64px -apple-system, "Apple SD Gothic Neo", sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('매콤한 맛', 512, 64);
+  // 그릇에 담긴 면
+  g.fillStyle = '#8a1c14'; g.beginPath(); g.ellipse(512, 330, 190, 70, 0, 0, Math.PI); g.fill();
+  g.strokeStyle = '#f2c14e'; g.lineWidth = 9; g.lineCap = 'round';
+  for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(350 + k * 10, 300 + k * 6); for (let x = 0; x <= 320 - k * 20; x += 20) g.lineTo(350 + k * 10 + x, 300 + k * 6 + Math.sin(x / 14 + k) * 9); g.stroke(); }
+  g.fillStyle = '#3f8f3a'; for (const [x, y] of [[440, 292], [590, 300], [520, 288]]) { g.beginPath(); g.ellipse(x, y, 16, 8, .4, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = '#c8501e'; g.beginPath(); g.ellipse(512, 300, 190, 26, 0, 0, Math.PI * 2); g.globalAlpha = .35; g.fill(); g.globalAlpha = 1;
+  g.fillStyle = '#2a2a2a'; g.font = 'bold 86px -apple-system, "Apple SD Gothic Neo", sans-serif';
+  g.fillText((text.replace(/\s*용기$/, '') || text).slice(0, 5), 512, 210);
+  g.fillStyle = '#fff'; g.font = 'bold 26px -apple-system, "Apple SD Gothic Neo", sans-serif'; g.fillText('뜨거운 물 붓는 선', 512, 491);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+// 우유팩 옆면: 영양 정보 표와 분리배출 표시
+function cartonSidePrint(accent) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fbfbf7'; g.fillRect(0, 0, 256, 512);
+  g.fillStyle = accent; g.fillRect(0, 30, 256, 60);
+  g.fillStyle = '#333'; g.font = 'bold 22px -apple-system, "Apple SD Gothic Neo", sans-serif'; g.fillText('영양정보', 24, 140);
+  g.fillRect(24, 150, 208, 3);
+  g.font = '17px -apple-system, "Apple SD Gothic Neo", sans-serif';
+  ['열량', '탄수화물', '단백질', '지방', '칼슘'].forEach((r, k) => { g.fillText(r, 24, 182 + k * 30); g.fillText('○○', 196, 182 + k * 30); g.fillRect(24, 190 + k * 30, 208, 1); });
+  g.strokeStyle = '#333'; g.lineWidth = 3; // 분리배출 표시(세모 화살표)
+  g.beginPath(); g.moveTo(128, 370); g.lineTo(175, 450); g.lineTo(81, 450); g.closePath(); g.stroke();
+  g.font = 'bold 20px -apple-system, "Apple SD Gothic Neo", sans-serif'; g.textAlign = 'center'; g.fillText('종이팩', 128, 436);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+
 function canPrint(color, text) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
   const g = c.getContext('2d');
@@ -504,6 +630,11 @@ function realMaterial(part, role, item, crop, round, pouch = false, shape = '') 
     if (map && round && role === 'label') { map.wrapS = THREE.RepeatWrapping; map.offset.x = LABEL_SHIFT; }
     if (map) return new THREE.MeshStandardMaterial({ map, roughness: .4, side: THREE.DoubleSide });
   }
+  if (role === 'lid' && shape === 'cup') { // 아이스컵 뚜껑: 살짝 뿌연 투명 플라스틱
+    return new THREE.MeshPhysicalMaterial({ color: '#e8f1f5', roughness: .12, clearcoat: 1, transparent: true, opacity: .38, depthWrite: false, side: THREE.DoubleSide });
+  }
+  if (role === 'straw') return new THREE.MeshPhysicalMaterial({ color, roughness: .3, clearcoat: .5, transparent: true, opacity: .88, side: THREE.DoubleSide });
+  if (role === 'sleeve' && !crop && round) return new THREE.MeshStandardMaterial({ map: sleevePrint(color), roughness: .95, side: THREE.DoubleSide });
   if (role === 'body' && pouch && !crop) {
     // 봉지: 살짝 반짝이는 필름에 인쇄 띠와 품목 이름
     return new THREE.MeshPhysicalMaterial({ map: pouchPrint(color, item), metalness: .35, roughness: .32, clearcoat: .6, side: THREE.DoubleSide });
@@ -551,10 +682,11 @@ function fillMesh(kind, S, fill) {
   m.userData = { plane, lvl };
   if (fill === 'ice') { // 얼음 조각
     for (let k = 0; k < 6; k++) {
-      const cube = new THREE.Mesh(new RoundedBoxGeometry(.16, .16, .16, 2, .03), new THREE.MeshPhysicalMaterial({ color: '#eef8fc', roughness: .1, clearcoat: 1, clippingPlanes: [plane] }));
+      const cube = new THREE.Mesh(new RoundedBoxGeometry(.15, .13, .15, 3, .035), new THREE.MeshPhysicalMaterial({ color: '#f3fbff', roughness: .08, clearcoat: 1, transparent: true, opacity: .72, clippingPlanes: [plane] }));
       const a = k * 2.1, r = .18 + (k % 2) * .1;
       cube.position.set(Math.cos(a) * r, top - .1 - (k % 3) * .2, Math.sin(a) * r);
-      cube.rotation.set(a, a * .7, 0);
+      cube.rotation.set(a, a * .7, k * .5);
+      cube.scale.set(.85 + (k % 3) * .15, .9 + (k % 2) * .2, 1 - (k % 3) * .08); // 녹아서 제각각
       m.add(cube);
     }
   }
@@ -826,9 +958,7 @@ export function createMeshViewer(canvas, overlay) {
       mesh.castShadow = true;
       mesh.position.copy(home).negate(); // 피벗(부품 중심) 기준
       if (role === 'body' && kind === 'can' && !item.parts.some((q) => q.role === 'lid')) { // 윗면·따개는 몸통과 한 덩어리 (떼지 않는다)
-        const top = new THREE.Mesh(canTop(true), mesh.material);
-        top.castShadow = true;
-        mesh.add(top);
+        mesh.add(canTopGroup());
       }
       if (role === 'body' && kind === 'can') { // 알루미늄 몸통 위에 인쇄 띠
         const sleeve = new THREE.Mesh(
@@ -847,6 +977,22 @@ export function createMeshViewer(canvas, overlay) {
         sauce.scale.set(1.5, .9, 1); sauce.rotation.x = -Math.PI / 2; sauce.position.set(-.08, TRAY.wall + .012, -.1);
         const sauce2 = sauce.clone(); sauce2.scale.set(.5, .4, 1); sauce2.position.set(.32, TRAY.wall + .013, -.22);
         mesh.add(sauce, sauce2);
+      }
+      if (!crop && role === 'body' && kind === 'ramen') { // 종이 용기 겉 인쇄
+        const r = (y) => .38 + .14 * (y / .95);
+        const wrap = new THREE.Mesh(new THREE.CylinderGeometry(r(.93) * 1.006, r(.04) * 1.006, .89, 96, 1, true, Math.PI + FACE_TURN),
+          new THREE.MeshStandardMaterial({ map: ramenPrint(item.item), roughness: .55 }));
+        wrap.position.y = .485;
+        mesh.add(wrap);
+      }
+      if (!crop && role === 'body' && kind === 'carton') { // 옆면 인쇄
+        const accent = item.parts.find((p) => p.role === 'cap')?.color ?? '#1565c0';
+        const tex = cartonSidePrint(accent);
+        for (const sx of [-1, 1]) {
+          const side = new THREE.Mesh(new THREE.PlaneGeometry(S.hz * 2 * .96, S.h * .96), new THREE.MeshStandardMaterial({ map: tex, roughness: .8 }));
+          side.rotation.y = sx * Math.PI / 2; side.position.set(sx * (S.hx + .003), S.h / 2, 0);
+          mesh.add(side);
+        }
       }
       if (!crop && role === 'body' && kind === 'carton') { // 앞면 인쇄
         const accent = item.parts.find((p) => p.role === 'cap')?.color ?? '#1565c0';
@@ -978,8 +1124,23 @@ export function createMeshViewer(canvas, overlay) {
     return new THREE.Vector3(0, S.h, 0);
   }
 
+  // 캔 따기: 손가락 고리를 들어 올리면 앞코가 절취선을 눌러 구멍이 열리고, 따개는 다시 눕는다
+  async function openCan(ctx, b) {
+    let top = null;
+    b.body?.mesh.traverse((o) => { if (o.userData.canTop) top = o.userData.canTop; });
+    if (!top || top.opened) return;
+    top.opened = true;
+    const { tab, hole } = top;
+    if (!ctx.instant) await camTo(ctx, new THREE.Vector3(0, b.S.h, 0), 2.1);
+    await tween(ctx, 450, (t) => { tab.rotation.x = 1.15 * ease(t); });
+    hole.visible = true;
+    await tween(ctx, 220, (t) => { const k = Math.max(.001, ease(t)); hole.scale.set(k, 1, k); });
+    await tween(ctx, 400, (t) => { tab.rotation.x = 1.15 - .95 * ease(t); });
+  }
+
   async function empty(ctx, b) {
     const { root, S } = b;
+    if (b.kind === 'can') await openCan(ctx, b);
     const caps = [...b.parts.values()].filter((p) => p.role === 'cap' && !p.gone); // 닫아서 버릴 뚜껑은 잠깐 열었다 닫는다
     const fill = b.body?.fill, plane = fill?.userData.plane, lvl = fill?.userData.lvl ?? .7;
     // 몸통 가운데를 축으로 기울인다 (바닥을 뚫지 않게)
@@ -1084,8 +1245,10 @@ export function createMeshViewer(canvas, overlay) {
   async function crush(ctx, b, p) {
     // ① 옆으로 눕힌다 ② 발로 밟듯 위에서 눌러 가로로 납작하게 만든다. 붙여 둔 뚜껑은 몸통을 따라간다
     const Ps = [];
+    const tabs = []; // 캔 따개: 자기 축 기준 좌표라 함께 찌그러뜨리지 않고, 줄어든 캔 위에 얹혀 따라간다
+    p.mesh.traverse((o) => { if (o.userData.rideY !== undefined) tabs.push(o); });
     p.mesh.traverse((o) => {
-      if (!o.isMesh || o === p.fill || o.parent === p.fill) return;
+      if (!o.isMesh || o === p.fill || o.parent === p.fill || tabs.includes(o.parent)) return;
       const oy = o === p.mesh ? 0 : o.position.y;
       Ps.push({ g: o.geometry, pos: o.geometry.attributes.position, orig: Float32Array.from(o.geometry.attributes.position.array), oy, lift: oy ? .012 : 0 });
     });
@@ -1132,6 +1295,7 @@ export function createMeshViewer(canvas, overlay) {
       const e = ease(t);
       for (const P of Ps) crushAt(P, e, kind, b.S.h);
       for (const r of riders) r.c.position.y = ((r.y0 + p.home.y) * crushLen(kind, e)) - p.home.y;
+      for (const t of tabs) t.position.y = t.userData.rideY * crushLen(kind, e);
       p.pivot.position.y = R0 * (1 - CRUSH_FLAT * e * .92) + .005;
       sole.position.y = top(e);
     });
