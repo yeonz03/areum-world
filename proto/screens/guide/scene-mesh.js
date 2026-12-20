@@ -117,6 +117,15 @@ function pouchSurface({ x0 = -POUCH.hx, x1 = POUCH.hx, y0 = 0, y1 = POUCH.h, sid
 }
 
 const lathe = (pts) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 96);
+// 긴 곧은 옆면에도 점을 촘촘히 넣는다 (찌그러뜨릴 때 가운데도 휘도록). pts: [[r, y]]
+function densify(pts, step = .04) {
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const [r0, y0] = pts[i - 1], [r1, y1] = pts[i], n = Math.max(1, Math.ceil(Math.abs(y1 - y0) / step));
+    for (let k = 1; k <= n; k++) out.push([r0 + (r1 - r0) * k / n, y0 + (y1 - y0) * k / n]);
+  }
+  return out;
+}
 
 function bodyGeometry(shape, S, real) {
   switch (shape) {
@@ -130,7 +139,7 @@ function bodyGeometry(shape, S, real) {
       pts.push([.15, 1.9]);
       return lathe(pts);
     }
-    case 'can': return lathe([[0, .06], [.26, .05], [.3, 0], [.37, .03], ...CAN.slice(2).map(([y, r]) => [r, y]), [.3, CAN_TOP], [0, CAN_TOP - .01]]);
+    case 'can': return lathe([[0, .06], [.26, .05], [.3, 0], [.37, .03], ...densify(CAN.slice(2).map(([y, r]) => [r, y])), [.3, CAN_TOP], [0, CAN_TOP - .01]]);
     case 'cup': return lathe([[0, 0], [.4, 0], [.55, 1.4], [.535, 1.4], [.385, .02], [0, .02]]);
     case 'pouch': return pouchSurface({ real });
     case 'glass': return lathe([[0, .05], [.24, .025], [.29, 0], ...GLASS.slice(1).map(([y, r]) => [r, y]), [.125, 2.09], [.122, 1.9]]);
@@ -319,7 +328,7 @@ function binGeometry() {
   ], BIN.hx, BIN.hz, BIN.r);
 }
 // 싱크대: 하부장 + 상판(개수대 구멍) + 스테인리스 개수대 + 배수구 + 수도꼭지
-const SINK = { hx: .52, hz: .36, r: .09, H: .4, depth: .26 };
+const SINK = { hx: .85, hz: .55, r: .12, H: .46, depth: .3 };
 function sinkModel() {
   const { hx, hz, r, H, depth } = SINK;
   const g = new THREE.Group();
@@ -595,26 +604,28 @@ function peelAt(P, p) {
   P.g.computeBoundingSphere();
 }
 
-// 몸통 찌그러뜨리기 (y는 바닥 기준, oy는 몸통 안 자식 메시의 높이)
-// 캔: 위에서 눌려 키가 줄고 가운데가 불룩, 둘레에 마름모 주름. 병: 아코디언처럼 접히며 비틀린다
-const crushY = (kind, y, e) => y * (1 - (kind === 'can' ? .58 : .5) * e);
+// 몸통 찌그러뜨리기: 옆으로 눕혀 위에서 밟은 것처럼 납작해진다 (y는 바닥 기준 길이 방향, oy는 자식 메시 높이)
+// 지역 x가 눕힌 뒤의 위아래 방향. 캔은 양 끝 테두리가 단단해 덜 눌리고, 페트병은 목·바닥이 덜 눌리며 옆면에 굵은 주름이 진다
+const CRUSH_FLAT = .8; // 가장 많이 눌리는 곳의 납작해지는 비율
+const crushLen = (kind, e) => 1 - (kind === 'can' ? .05 : .09) * e; // 눌리면서 길이도 조금 줄어든다
+function crushWeight(kind, u) {
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  if (kind === 'can') return .45 + .55 * ss(0, .14, u) * ss(1, .86, u);
+  return .3 + .7 * ss(0, .1, u) * ss(.86, .66, u); // 병목(u>.7)은 거의 안 눌린다
+}
 function crushAt(P, e, kind, h) {
-  const { pos, orig } = P, a = pos.array, oy = P.oy ?? 0;
+  const { pos, orig } = P, a = pos.array, oy = P.oy ?? 0, L = crushLen(kind, e);
   for (let i = 0; i < orig.length; i += 3) {
     const x = orig[i], z = orig[i + 2], yg = orig[i + 1] + oy;
-    const r = Math.hypot(x, z), phi = Math.atan2(x, z), u = Math.min(1, Math.max(0, yg / h));
-    let yn = crushY(kind, yg, e), k, tw = 0;
-    if (kind === 'can') {
-      const mid = Math.sin(Math.PI * u);
-      k = 1 + e * mid * (.1 + .07 * Math.sin(6 * phi + 10 * u));
-    } else {
-      const fold = Math.sin(2 * Math.PI * yg / .2);
-      yn += .02 * e * fold;
-      k = 1 + e * (.09 * fold - .07 * (.5 + .5 * Math.sin(3 * phi + 5 * yg))) * Math.min(1, r / .3);
-      tw = .55 * e * u;
-    }
-    const r2 = r * k, ph = phi + tw;
-    a[i] = r2 * Math.sin(ph); a[i + 1] = yn - oy; a[i + 2] = r2 * Math.cos(ph);
+    const u = Math.min(1, Math.max(0, yg / h)), w = crushWeight(kind, u) * e;
+    const r = Math.hypot(x, z) || 1e-6, side = Math.abs(z) / r; // 옆구리(=눌려서 접히는 곳)일수록 1
+    const crease = kind === 'can'
+      ? .025 * Math.sin(u * 26 + Math.sign(z) * 1.3) * side
+      : .045 * Math.sin(u * 17 + Math.sign(z) * 2.1) * side + .02 * Math.sin(u * 41) * (1 - side);
+    const lift = (P.lift ?? 0) * e; // 몸통 위에 감긴 인쇄 띠는 눌려도 몸통보다 조금 바깥에
+    a[i] = x * (1 - CRUSH_FLAT * w) + (crease * w + lift) * Math.sign(x || 1);
+    a[i + 1] = yg * L - oy;
+    a[i + 2] = z * (1 + .32 * w * (1 - side * .3)) + lift * Math.sign(z || 1) * .5; // 눌린 만큼 옆으로 퍼진다
   }
   pos.needsUpdate = true;
   P.g.computeVertexNormals();
@@ -821,7 +832,7 @@ export function createMeshViewer(canvas, overlay) {
       }
       if (role === 'body' && kind === 'can') { // 알루미늄 몸통 위에 인쇄 띠
         const sleeve = new THREE.Mesh(
-          new THREE.CylinderGeometry(.4 * 1.004, .4 * 1.004, 1.14, 96, 1, true, Math.PI + FACE_TURN),
+          new THREE.CylinderGeometry(.4 * 1.004, .4 * 1.004, 1.14, 96, 28, true, Math.PI + FACE_TURN),
           new THREE.MeshPhysicalMaterial({ map: crop ? wrapTexture(crop) : canPrint(new THREE.Color(part.color ?? '#d62828'), item.item), metalness: .5, roughness: .3, clearcoat: .8 }));
         sleeve.position.set(0, .72, 0);
         mesh.add(sleeve);
@@ -1064,20 +1075,45 @@ export function createMeshViewer(canvas, overlay) {
   }
 
   async function crush(ctx, b, p) {
-    // 몸통과 인쇄 띠(캔)를 같이 찌그러뜨린다. 내용물은 이미 비웠다. 붙여 둔 뚜껑·따개는 줄어든 높이를 따라 내려간다
+    // ① 옆으로 눕힌다 ② 발로 밟듯 위에서 눌러 가로로 납작하게 만든다. 붙여 둔 뚜껑은 몸통을 따라간다
     const Ps = [];
     p.mesh.traverse((o) => {
       if (!o.isMesh || o === p.fill || o.parent === p.fill) return;
       const oy = o === p.mesh ? 0 : o.position.y;
-      Ps.push({ g: o.geometry, pos: o.geometry.attributes.position, orig: Float32Array.from(o.geometry.attributes.position.array), oy });
+      Ps.push({ g: o.geometry, pos: o.geometry.attributes.position, orig: Float32Array.from(o.geometry.attributes.position.array), oy, lift: oy ? .012 : 0 });
     });
     const riders = p.pivot.children.filter((c) => c !== p.mesh).map((c) => ({ c, y0: c.position.y }));
     const kind = b.kind === 'can' ? 'can' : 'bottle';
-    await tween(ctx, 1200, (t) => {
+    const R0 = b.S.ext, y0 = p.pivot.position.y;
+    await tween(ctx, 650, (t) => { // 눕히기 (모서리가 바닥을 뚫지 않게 살짝 들며)
+      const e = ease(t);
+      p.pivot.rotation.z = Math.PI / 2 * e;
+      p.pivot.position.y = y0 + (R0 + .005 - y0) * e + .15 * Math.sin(Math.PI * e);
+    });
+    // 신발 밑창이 내려와 누른다
+    // 신발 밑창: 앞이 둥글고 뒤꿈치가 좁은 납작한 고무판
+    const shape = new THREE.Shape();
+    const sl = b.S.h * .62, sw = R0 * .95;
+    shape.moveTo(-sl / 2, -sw * .7); shape.quadraticCurveTo(-sl / 2 - sw * .5, 0, -sl / 2, sw * .7);
+    shape.quadraticCurveTo(0, sw * 1.05, sl / 2, sw); shape.quadraticCurveTo(sl / 2 + sw * .9, 0, sl / 2, -sw);
+    shape.quadraticCurveTo(0, -sw * 1.05, -sl / 2, -sw * .7);
+    const soleGeo = new THREE.ExtrudeGeometry(shape, { depth: .07, bevelEnabled: true, bevelThickness: .015, bevelSize: .015, bevelSegments: 2 }).rotateX(Math.PI / 2).translate(0, .045, 0);
+    const sole = new THREE.Mesh(soleGeo, new THREE.MeshStandardMaterial({ color: '#4b5059', roughness: .85, transparent: true }));
+    sole.castShadow = true;
+    const cx = p.pivot.position.x + b.S.h * .08; // 몸통(병목 말고) 가운데 위
+    world.group.add(sole);
+    const top = (e) => R0 * (1 - CRUSH_FLAT * e * .92) * 2 + .05;
+    sole.position.set(cx, top(0) + .6, p.pivot.position.z);
+    await tween(ctx, 350, (t) => { sole.position.y = top(0) + .6 * (1 - ease(t)); });
+    await tween(ctx, 1000, (t) => {
       const e = ease(t);
       for (const P of Ps) crushAt(P, e, kind, b.S.h);
-      for (const r of riders) r.c.position.y = crushY(kind, r.y0 + p.home.y, e) - p.home.y;
+      for (const r of riders) r.c.position.y = ((r.y0 + p.home.y) * crushLen(kind, e)) - p.home.y;
+      p.pivot.position.y = R0 * (1 - CRUSH_FLAT * e * .92) + .005;
+      sole.position.y = top(e);
     });
+    await tween(ctx, 400, (t) => { sole.position.y = top(1) + .7 * ease(t); sole.material.opacity = 1 - t; });
+    sole.removeFromParent(); sole.geometry.dispose(); sole.material.dispose();
   }
 
   // 테이프: 한쪽 끝을 잡고 촤자작 끊어지듯 뜯어 낸다. 뜯긴 부분은 잡아당기는 쪽으로 곧게 들린다
@@ -1137,7 +1173,7 @@ export function createMeshViewer(canvas, overlay) {
     if (step.action === 'empty') return empty(ctx, b);
     const p = b.parts.get(step.partId);
     if (!p || p.gone) return;
-    const near = { peel: 2.9, crush: 3.2, flatten: 3.6, keep: 2.8, strip: 4.2 }[step.action] ?? 2.8;
+    const near = { peel: 2.9, crush: 3.9, flatten: 3.6, keep: 2.8, strip: 4.2 }[step.action] ?? 2.8;
     await camTo(ctx, centerOf(p.pivot), near);
     switch (step.action) {
       case 'keep': await keep(ctx, b, p); return camHome(ctx);
