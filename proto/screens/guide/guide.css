@@ -7,14 +7,7 @@
 .overlay { position: absolute; inset: 0; pointer-events: none; }
 .hint { position: absolute; bottom: var(--sp-2); left: 0; right: 0; margin: 0; text-align: center; font: 500 var(--fs-caption)/16px var(--f-ui); color: var(--ink); pointer-events: none; }
 
-/* 3D 위 말풍선(흰 바탕 + 아래 꼬리)과 수거함 태그 */
-.bubble-anchor { position: relative; width: 0; height: 0; }
-.bubble-3d {
-  position: absolute; bottom: 12px; right: -24px; width: max-content; max-width: 180px; padding: var(--sp-2) var(--sp-3);
-  background: #fff; color: var(--ink); font: 300 var(--fs-small)/20px var(--f-body);
-  box-shadow: 0 -2px 0 var(--ol), 0 2px 0 var(--ol), -2px 0 0 var(--ol), 2px 0 0 var(--ol);
-}
-.bubble-3d::after { content: ""; position: absolute; bottom: -9px; right: 18px; width: 12px; height: 9px; background: var(--ol); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+/* 3D 위 수거함 태그 */
 .bin-tag { padding: var(--sp-1) var(--sp-2); font: 700 var(--fs-caption)/16px var(--f-ui); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .2); white-space: nowrap; }
 
 /* 도감(G1): 가이드 첫 화면. 위쪽 메뉴 → 분류 탭 → 선반 → 분해 */
