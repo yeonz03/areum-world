@@ -773,6 +773,11 @@ export function createMeshViewer(canvas, overlay) {
       const mesh = new THREE.Mesh(geo, realMaterial(part, role, item.item, crop, S.round, !!S.pouch, kind));
       mesh.castShadow = true;
       mesh.position.copy(home).negate(); // 피벗(부품 중심) 기준
+      if (role === 'body' && kind === 'can' && !item.parts.some((q) => q.role === 'lid')) { // 윗면·따개는 몸통과 한 덩어리 (떼지 않는다)
+        const top = new THREE.Mesh(canTop(true), mesh.material);
+        top.castShadow = true;
+        mesh.add(top);
+      }
       if (role === 'body' && kind === 'can') { // 알루미늄 몸통 위에 인쇄 띠
         const sleeve = new THREE.Mesh(
           new THREE.CylinderGeometry(.4 * 1.004, .4 * 1.004, 1.14, 96, 1, true, Math.PI + FACE_TURN),
