@@ -23,6 +23,38 @@ function pouchThickness(x, y, P = POUCH) {
 
 
 // ---------- 형태 템플릿 ----------
+// 둥근 사각형을 단면 따라 쌓아 올린 면 (사각 용기용 lathe). profile: [[d, y]], d는 바닥 사각형에서 바깥으로 민 거리
+function rectRing(hx, hz, r, d, seg = 8) {
+  const ax = Math.max(.002, hx + d), az = Math.max(.002, hz + d), rr = Math.min(Math.max(.004, r + d), ax, az);
+  const pts = [];
+  for (const [cx, cz, a0] of [[1, 1, 0], [-1, 1, Math.PI / 2], [-1, -1, Math.PI], [1, -1, Math.PI * 1.5]]) {
+    for (let k = 0; k <= seg; k++) {
+      const a = a0 + (k / seg) * Math.PI / 2;
+      pts.push([cx * (ax - rr) + rr * Math.cos(a), cz * (az - rr) + rr * Math.sin(a)]);
+    }
+  }
+  return pts;
+}
+function rectLathe(profile, hx, hz, r) {
+  const rings = profile.map(([d, y]) => rectRing(hx, hz, r, d).map(([x, z]) => [x, y, z]));
+  const n = rings[0].length, pos = [], uv = [], idx = [];
+  rings.forEach((ring, j) => {
+    for (let i = 0; i <= n; i++) { const q = ring[i % n]; pos.push(...q); uv.push(i / n, j / (rings.length - 1)); }
+  });
+  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < n; i++) {
+    const a = j * (n + 1) + i, b = a + n + 1;
+    idx.push(a, b, a + 1, a + 1, b, b + 1); // 바깥(단면 진행 방향의 왼쪽)이 앞면
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+// 배달 용기: 바닥 사각형(반폭)과 위로 벌어지는 정도
+const TRAY = { hx: .56, hz: .38, r: .12, flare: .13, wall: .025 };
+const trayOut = (y, h) => TRAY.flare * (y / h); // 높이 y에서 바깥 벽의 d
 // 음료 캔(355ml 비율): 바닥은 안쪽으로 오목, 위쪽은 목처럼 좁아진다. [y, 반지름]
 const CAN = [[0, .3], [.03, .37], [.1, .4], [1.3, .4], [1.4, .35], [1.46, .33]];
 const CAN_TOP = 1.46;
@@ -41,7 +73,7 @@ const SHAPES = {
   can: { round: true, h: CAN_TOP, R: (y) => lerpProfile(CAN, y), capR: .33 },
   cup: { round: true, h: 1.4, R: (y) => .4 + .15 * (y / 1.4), capR: .3 },
   box: { round: false, h: 1.4, hx: .6, hz: .4 },
-  container: { round: false, h: .7, hx: .7, hz: .5 },
+  container: { round: false, h: .5, hx: .7, hz: .5 },
   pouch: { round: false, h: POUCH.h, hx: POUCH.hx, hz: POUCH.hz, pouch: true },
   // 세부 모양 (shape-kind.js가 고른다)
   glass: { round: true, h: 2.09, R: (y) => lerpProfile(GLASS, y), capR: .168, capDrop: .14, labelBand: [.14, .42] },
@@ -105,12 +137,13 @@ function bodyGeometry(shape, S, real) {
     case 'ramen': return lathe([[0, 0], [.38, 0], [.52, .95], [.555, .955], [.555, .975], [.53, .98], [.505, .95], [.37, .03], [0, .03]]);
     case 'carton': return cartonGeometry(S);
     case 'parcel': return new RoundedBoxGeometry(S.hx * 2, S.h, S.hz * 2, 1, .012).translate(0, S.h / 2, 0);
-    case 'container': { // 위가 넓고 아래가 좁은 배달 용기
-      const g = new RoundedBoxGeometry(S.hx * 2, S.h, S.hz * 2, 4, .06).translate(0, S.h / 2, 0);
-      const p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) { const k = .84 + .16 * (p.getY(i) / S.h); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
-      g.computeVertexNormals();
-      return g;
+    case 'container': { // 속이 빈 배달 용기: 바닥 → 바깥 벽 → 바깥으로 접힌 테두리 → 안쪽 벽 → 안쪽 바닥
+      const h = S.h, f = TRAY.flare, w = TRAY.wall;
+      return rectLathe([
+        [-.37, .012], [-.04, 0], [-.005, .006], [0, .03], [f * .5, h * .5], [f, h],
+        [f + .05, h + .005], [f + .085, h + .02], [f + .09, h + .045], [f + .075, h + .05], [f + .06, h + .03],
+        [f - w + .01, h + .02], [f - w, h], [-w + f * .5, h * .5], [-w, .05], [-w - .02, w + .008], [-.37, w + .008],
+      ], TRAY.hx, TRAY.hz, TRAY.r);
     }
     default: return new RoundedBoxGeometry(S.hx * 2, S.h, S.hz * 2, 4, Math.min(.08, S.h * .1)).translate(0, S.h / 2, 0);
   }
@@ -150,10 +183,12 @@ function roleGeometry(role, shape, S, n, real) {
         const tab = new RoundedBoxGeometry(.16, .012, .16, 2, .005).translate(0, h + .03, .6);
         return mergeGeometries([foil.toNonIndexed(), tab.toNonIndexed()].map(stripAttrs));
       }
-      if (shape === 'container') { // 테두리가 바깥으로 나온 뚜껑
-        const flange = new RoundedBoxGeometry(S.hx * 2 + .14, .04, S.hz * 2 + .14, 3, .015).translate(0, h + .02, 0);
-        const dome = new RoundedBoxGeometry(S.hx * 2 - .12, .08, S.hz * 2 - .12, 3, .03).translate(0, h + .07, 0);
-        return mergeGeometries([flange.toNonIndexed(), dome.toNonIndexed()].map(stripAttrs));
+      if (shape === 'container') { // 투명 돔 뚜껑: 용기 테두리를 덮는 홈 + 둥근 지붕
+        const f = TRAY.flare;
+        return rectLathe([
+          [f + .1, h + .03], [f + .1, h + .065], [f + .07, h + .07], [f + .055, h + .05], [f + .03, h + .05],
+          [f + .01, h + .075], [f - .01, h + .16], [f - .06, h + .2], [f - .15, h + .215], [-.37, h + .22],
+        ], TRAY.hx, TRAY.hz, TRAY.r);
       }
       if (shape === 'cup') return lathe([[0, .16], [.25, .14], [.4, .08], [.58, .03], [.58, 0], [0, 0]]).translate(0, h, 0);
       if (S.round) return new THREE.CylinderGeometry(S.R(h) * 1.04, S.R(h) * 1.04, .08, 96).translate(0, h + .04, 0);
@@ -166,6 +201,10 @@ function roleGeometry(role, shape, S, n, real) {
       if (S.round) return new THREE.CylinderGeometry(S.R(y1) * 1.015, S.R(y0) * 1.015, y1 - y0, 96, 8, true, role === 'label' ? LABEL_SEAM : Math.PI + FACE_TURN).translate(0, yc, 0);
       if (S.pouch) return pouchSurface({ x0: -S.hx * .62, x1: S.hx * .62, y0, y1, sides: [1], lift: .008, real });
       if (role === 'sleeve') return new THREE.BoxGeometry(S.hx * 2 + .02, y1 - y0, S.hz * 2 + .02).translate(0, yc, 0);
+      if (shape === 'container') { // 위로 벌어진 앞 벽에 붙는 영수증 스티커
+        const tilt = Math.atan(TRAY.flare / S.h);
+        return new THREE.BoxGeometry(S.hx * 1.1, y1 - y0, .012).rotateX(-tilt).translate(0, yc, TRAY.hz + trayOut(yc, S.h) + .012);
+      }
       return new THREE.BoxGeometry(S.hx * 1.5, y1 - y0, .015).translate(0, yc, S.hz + .008);
     }
     case 'straw':
@@ -198,11 +237,33 @@ function cartonGeometry(S) {
 
 // 택배 상자 테이프: 윗면 가운데 이음새를 따라 붙이고 양옆으로 조금 내려온다
 function tapeGeometry(S) {
-  const w = .2, t = .006;
-  const top = new THREE.BoxGeometry(S.hx * 2 + t * 2, t, w).translate(0, S.h + t / 2, 0);
-  const l = new THREE.BoxGeometry(t, .3, w).translate(-S.hx - t / 2, S.h - .15, 0);
-  const r = new THREE.BoxGeometry(t, .3, w).translate(S.hx + t / 2, S.h - .15, 0);
-  return mergeGeometries([top, l, r].map((g) => stripAttrs(g.toNonIndexed())));
+  // 왼쪽 옆면 아래 끝 → 윗면 → 오른쪽 옆면 아래 끝으로 이어진 한 장의 띠. 길이 방향 s, 폭 방향 w를 기억해 둔다
+  const w = .2, lift = .004, side = .3, hx = S.hx + lift, top = S.h + lift;
+  const legs = [
+    { from: [-hx, S.h - side], t: [0, 1], n: [-1, 0], len: side },
+    { from: [-hx, top], t: [1, 0], n: [0, 1], len: hx * 2 },
+    { from: [hx, top], t: [0, -1], n: [1, 0], len: side },
+  ];
+  const L = legs.reduce((a, l) => a + l.len, 0);
+  const at = (s) => {
+    let k = 0, rest = Math.min(Math.max(s, 0), L);
+    while (k < legs.length - 1 && rest > legs[k].len) { rest -= legs[k].len; k++; }
+    const l = legs[k];
+    return { x: l.from[0] + l.t[0] * rest, y: l.from[1] + l.t[1] * rest, tx: l.t[0], ty: l.t[1], nx: l.n[0], ny: l.n[1] };
+  };
+  const N = 140, pos = [], uv = [], idx = [], sw = [];
+  for (let i = 0; i <= N; i++) {
+    const s = (i / N) * L, q = at(s);
+    for (const zz of [-w / 2, w / 2]) { pos.push(q.x, q.y, zz); uv.push(s / L, zz > 0 ? 1 : 0); sw.push(s, zz); }
+  }
+  for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  g.userData.tape = { L, at, sw };
+  return g;
 }
 
 // 캔 윗면: 말린 테두리 + 오목한 뚜껑 + 따개
@@ -307,6 +368,18 @@ function labelTexture(color, text) {
   const g = c.getContext('2d');
   const base = new THREE.Color(color);
   g.fillStyle = `#${base.getHexString()}`; g.fillRect(0, 0, 1024, 256);
+  const white = base.getHSL({}).l > .9;
+  if (white) { // 영수증 스티커: 감열지에 검은 글씨와 줄
+    g.fillStyle = '#222'; g.font = 'bold 60px -apple-system, "Apple SD Gothic Neo", sans-serif'; g.textAlign = 'left';
+    const parcel = /택배|상자/.test(text);
+    g.fillText(parcel ? '운송장' : '주문 영수증', 60, 70);
+    g.fillRect(60, 96, 904, 4);
+    g.font = 'bold 40px -apple-system, "Apple SD Gothic Neo", sans-serif';
+    const rows = parcel ? [['받는 분', '○○○'], ['주소', '○○시 ○○구 ○○로'], ['보내는 분', '○○○']] : [['메뉴 1', '12,000'], ['메뉴 2', '9,000'], ['배달팁', '3,000']];
+    rows.forEach(([a, b], k) => { g.textAlign = 'left'; g.fillText(a, 60, 150 + k * 44); g.textAlign = 'right'; g.fillText(b, 964, 150 + k * 44); });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    return t;
+  }
   g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(0, 56, 1024, 144);
   g.fillStyle = `#${base.clone().offsetHSL(0, 0, -.35).getHexString()}`;
   g.font = 'bold 72px -apple-system, "Apple SD Gothic Neo", sans-serif';
@@ -360,7 +433,7 @@ function realMaterial(part, role, item, crop, round, pouch = false, shape = '') 
     // 봉지: 살짝 반짝이는 필름에 인쇄 띠와 품목 이름
     return new THREE.MeshPhysicalMaterial({ map: pouchPrint(color, item), metalness: .35, roughness: .32, clearcoat: .6, side: THREE.DoubleSide });
   }
-  if (role === 'body' && /pet|투명|유리|glass/.test(m)) {
+  if ((role === 'body' || (role === 'lid' && shape === 'container')) && /pet|투명|유리|glass/.test(m)) {
     // 색 있는 유리(소주병 등)는 색을 살리고, 투명 페트는 맑게
     const tinted = color.getHSL({}).s > .3;
     return new THREE.MeshPhysicalMaterial({
@@ -652,6 +725,12 @@ export function createMeshViewer(canvas, overlay) {
         seam.rotation.x = -Math.PI / 2; seam.position.set(0, S.h + .002, 0);
         mesh.add(seam);
       }
+      if (role === 'body' && kind === 'container') { // 바닥에 남은 양념 자국 (씻어서 버리라는 뜻)
+        const sauce = new THREE.Mesh(new THREE.CircleGeometry(.2, 32), new THREE.MeshStandardMaterial({ color: '#c8501e', roughness: .35, transparent: true, opacity: .55 }));
+        sauce.scale.set(1.5, .9, 1); sauce.rotation.x = -Math.PI / 2; sauce.position.set(-.08, TRAY.wall + .012, -.1);
+        const sauce2 = sauce.clone(); sauce2.scale.set(.5, .4, 1); sauce2.position.set(.32, TRAY.wall + .013, -.22);
+        mesh.add(sauce, sauce2);
+      }
       if (!crop && role === 'body' && kind === 'carton') { // 앞면 인쇄
         const accent = item.parts.find((p) => p.role === 'cap')?.color ?? '#1565c0';
         const front = new THREE.Mesh(new THREE.PlaneGeometry(S.hx * 2 * .98, S.h * .96), new THREE.MeshStandardMaterial({ map: cartonPrint(accent, item.item), roughness: .8 }));
@@ -670,6 +749,7 @@ export function createMeshViewer(canvas, overlay) {
         const back = new THREE.MeshStandardMaterial({ color: '#f3f1ea', roughness: .7 });
         mesh.material = [0, 1, 2, 3, 4, 5].map((k) => (k === 5 ? back : mesh.material));
       }
+      if (geo.userData.tape) { mesh.material.side = THREE.DoubleSide; mesh.material.roughness = .25; mesh.material.transparent = true; mesh.material.opacity = .92; }
       let fill = null;
       if (role === 'body') { fill = fillMesh(kind, S, item.fill); if (fill) mesh.add(fill); }
       const pivot = new THREE.Group();
@@ -841,6 +921,39 @@ export function createMeshViewer(canvas, overlay) {
     });
   }
 
+  // 테이프: 한쪽 끝을 잡고 촤자작 끊어지듯 뜯어 낸다. 뜯긴 부분은 잡아당기는 쪽으로 곧게 들린다
+  async function ripTape(ctx, b, p) {
+    const g = p.mesh.geometry, { L, at, sw } = g.userData.tape, a = g.attributes.position.array;
+    const pose = (f) => {
+      const q = at(f);
+      // 잡아당기는 방향: 표면에서 들리고(법선) 뜯어 온 쪽(-접선)으로 젖혀진다
+      let hx = q.nx * .6 - q.tx * .8, hy = q.ny * .6 - q.ty * .8 + .12;
+      const hl = Math.hypot(hx, hy); hx /= hl; hy /= hl;
+      for (let i = 0; i < sw.length / 2; i++) {
+        const s = sw[i * 2], z = sw[i * 2 + 1];
+        if (s >= f) { const r = at(s); a[i * 3] = r.x; a[i * 3 + 1] = r.y; a[i * 3 + 2] = z; continue; }
+        const d = f - s, rr = .03, bend = Math.min(d, rr * Math.PI / 2); // 뜯기는 자리에서 짧게 꺾인 뒤 곧게
+        const ox = q.nx * (rr - rr * Math.cos(bend / rr)) - q.tx * rr * Math.sin(bend / rr);
+        const oy = q.ny * (rr - rr * Math.cos(bend / rr)) - q.ty * rr * Math.sin(bend / rr);
+        const st = d - bend, wob = .012 * Math.sin(d * 9) * Math.min(1, d * 3);
+        a[i * 3] = q.x + ox + hx * st + q.nx * wob;
+        a[i * 3 + 1] = q.y + oy + hy * st + q.ny * wob;
+        a[i * 3 + 2] = z * (1 - .15 * Math.min(1, d)); // 당기면 폭이 조금 오그라든다
+      }
+      g.attributes.position.needsUpdate = true;
+      g.computeVertexNormals();
+      g.computeBoundingSphere();
+    };
+    // 멈칫멈칫 뜯긴다: 진행 속도가 주기적으로 0이 되는 계단형 곡선
+    const n = 7, stair = (t) => t - Math.sin(2 * Math.PI * n * t) / (2 * Math.PI * n);
+    await tween(ctx, 1900, (t) => {
+      pose(stair(t) * (L + .02));
+      if (!ctx.instant && b.body) b.body.pivot.rotation.z = .012 * Math.sin(2 * Math.PI * n * t) * (1 - t); // 뜯을 때마다 상자가 살짝 끌려간다
+    });
+    if (b.body) b.body.pivot.rotation.z = 0;
+    await moveBy(ctx, p, 300, .2, .4);
+  }
+
   async function flatten(ctx, b, p) {
     const hy = p.home.y;
     await tween(ctx, 700, (t) => { const e = ease(t); p.pivot.scale.z = 1 - .9 * e; p.pivot.scale.x = 1 + .3 * e; });
@@ -865,13 +978,13 @@ export function createMeshViewer(canvas, overlay) {
     if (step.action === 'empty') return empty(ctx, b);
     const p = b.parts.get(step.partId);
     if (!p || p.gone) return;
-    const near = { peel: 2.9, crush: 3.2, flatten: 3.6, keep: 2.8 }[step.action] ?? 2.8;
+    const near = { peel: 2.9, crush: 3.2, flatten: 3.6, keep: 2.8, strip: 4.2 }[step.action] ?? 2.8;
     await camTo(ctx, centerOf(p.pivot), near);
     switch (step.action) {
       case 'keep': await keep(ctx, b, p); return camHome(ctx);
       case 'unscrew': await moveBy(ctx, p, 1100, .4, Math.PI * 4); break;
       case 'pull': await moveBy(ctx, p, 800, p.role === 'sleeve' ? b.S.h * .9 : p.role === 'straw' ? 1.1 : .5); break;
-      case 'strip': await moveBy(ctx, p, 700, .45, .3); break;
+      case 'strip': if (p.mesh.geometry.userData.tape) await ripTape(ctx, b, p); else await moveBy(ctx, p, 700, .45, .3); break;
       case 'peel': await peel(ctx, b, p); break;
       case 'crush': await crush(ctx, b, p); break;
       case 'flatten': await flatten(ctx, b, p); break;
@@ -880,12 +993,15 @@ export function createMeshViewer(canvas, overlay) {
     await Promise.all([camHome(ctx), fly(ctx, p)]);
   }
 
+  // 보는 방향: 그릇처럼 속이 보여야 하는 배달 용기는 더 위에서 내려다본다
+  const viewDir = () => new THREE.Vector3(.35, world?.items?.[0]?.kind === 'container' && !world.shelf ? 1.3 : .45, 1).normalize();
+
   function fit() {
     if (!world) return;
     const bx = world.frame, size = bx.getSize(new THREE.Vector3()), center = bx.getCenter(new THREE.Vector3());
     const vfov = THREE.MathUtils.degToRad(camera.fov), hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
     const dist = Math.max(size.y / 2 / Math.tan(vfov / 2), Math.max(size.x, size.z) / 2 / Math.tan(hfov / 2)) * 1.12 + size.z * .3;
-    camera.position.copy(center).addScaledVector(new THREE.Vector3(.35, .45, 1).normalize(), dist);
+    camera.position.copy(center).addScaledVector(viewDir(), dist);
     controls.target.copy(center);
     controls.update();
     home = { pos: camera.position.clone(), target: controls.target.clone() };
@@ -894,7 +1010,7 @@ export function createMeshViewer(canvas, overlay) {
   function camTo(ctx, target, dist, ms = 650) {
     if (ctx.instant) return Promise.resolve();
     const p0 = camera.position.clone(), t0 = controls.target.clone();
-    const dir = new THREE.Vector3(.35, .45, 1).normalize();
+    const dir = viewDir();
     const p1 = target.clone().addScaledVector(dir, dist);
     return tween(ctx, ms, (t) => { const e = ease(t); controls.target.lerpVectors(t0, target, e); camera.position.lerpVectors(p0, p1, e); });
   }
