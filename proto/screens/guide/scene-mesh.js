@@ -307,7 +307,38 @@ function canPrint(color, text) {
   return t;
 }
 
-const binGeometry = () => lathe([[0, 0], [.24, 0], [.3, .5], [.275, .5], [.22, .03], [0, .03]]);
+// 분리수거함(바퀴 달린 사각 통): 아래가 조금 좁고 위 테두리가 바깥으로 접혀 있다. 속은 비어 있다
+const BIN = { hx: .25, hz: .21, r: .06, flare: .035, h: .66 };
+const BIN_OUT = BIN.flare + .03; // 테두리 바깥 끝
+function binGeometry() {
+  const { h, flare: f } = BIN;
+  return rectLathe([
+    [-.2, .04], [-.012, .04], [0, .07], [f * .5, h * .5], [f, h],
+    [f + .022, h + .004], [BIN_OUT, h + .025], [BIN_OUT - .006, h + .04], [f - .004, h + .028],
+    [f - .018, h], [-.018 + f * .5, h * .5], [-.02, .1], [-.2, .1],
+  ], BIN.hx, BIN.hz, BIN.r);
+}
+// 앞면 표지: 흰 판에 재활용 화살표와 분류 이름
+function binPlate(category, color) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.beginPath(); g.roundRect(8, 8, 240, 240, 28); g.fill();
+  g.strokeStyle = `#${color.getHexString()}`; g.lineWidth = 14; g.lineCap = 'round';
+  // 세 개의 꺾인 화살표가 도는 재활용 표시
+  g.save(); g.translate(128, 104);
+  for (let k = 0; k < 3; k++) {
+    g.rotate(Math.PI * 2 / 3);
+    g.beginPath(); g.arc(0, 0, 52, -.35, .95); g.stroke();
+    const ax = 52 * Math.cos(.95), ay = 52 * Math.sin(.95);
+    g.beginPath(); g.moveTo(ax - 16, ay - 2); g.lineTo(ax + 2, ay + 6); g.lineTo(ax + 6, ay - 14); g.stroke();
+  }
+  g.restore();
+  g.fillStyle = '#222'; g.font = 'bold 40px "NanumSquareNeo", "Apple SD Gothic Neo", sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(category.slice(0, 5), 128, 210);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
 
 // 봉지 인쇄(실사): 위아래 밀봉 띠에 톱니 압착 자국, 가운데 그림과 이름. 과자 봉지는 상표 없는 과자 그림
 function pouchPrint(color, text) {
@@ -682,14 +713,43 @@ export function createMeshViewer(canvas, overlay) {
   function makeBin(category, x, z) {
     const g = new THREE.Group();
     const color = new THREE.Color(CATEGORY_COLORS[category]);
-    const mesh = new THREE.Mesh(binGeometry(), new THREE.MeshStandardMaterial({ color, roughness: .55, side: THREE.DoubleSide }));
+    const plastic = new THREE.MeshPhysicalMaterial({ color, roughness: .45, clearcoat: .3, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(binGeometry(), plastic);
     mesh.castShadow = mesh.receiveShadow = true;
     g.add(mesh);
+    const { h, hz, hx, flare: f } = BIN;
+    // 뚜껑: 뒤쪽 경첩을 축으로 열린다
+    const lidW = (hx + BIN_OUT) * 2 + .01, lidD = (hz + BIN_OUT) * 2 + .01;
+    const lidMat = new THREE.MeshPhysicalMaterial({ color: color.clone().offsetHSL(0, 0, -.06), roughness: .4, clearcoat: .4 });
+    const lid = new THREE.Mesh(new RoundedBoxGeometry(lidW, .045, lidD, 3, .018), lidMat);
+    const grip = new THREE.Mesh(new RoundedBoxGeometry(.22, .035, .05, 2, .012), lidMat);
+    lid.position.set(0, .0225, lidD / 2); grip.position.set(0, .005, lidD + .015);
+    const hinge = new THREE.Group();
+    hinge.position.set(0, h + .04, -lidD / 2);
+    hinge.add(lid, grip);
+    lid.castShadow = grip.castShadow = true;
+    g.add(hinge);
+    // 뒤쪽 바퀴 두 개와 축
+    const tire = new THREE.MeshStandardMaterial({ color: '#2b2f33', roughness: .8 });
+    for (const sx of [-1, 1]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(.065, .065, .045, 24).rotateZ(Math.PI / 2), tire);
+      wheel.position.set(sx * (hx - .03), .065, -hz - .02); wheel.castShadow = true;
+      g.add(wheel);
+    }
+    const axle = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, hx * 2 - .06, 8).rotateZ(Math.PI / 2), tire);
+    axle.position.set(0, .065, -hz - .02); g.add(axle);
+    // 앞면 표지판 (위로 벌어진 벽 기울기에 맞춘다)
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(.26, .26), new THREE.MeshStandardMaterial({ map: binPlate(category, color), roughness: .6 }));
+    plate.rotation.x = -Math.atan(f / h); plate.position.set(0, h * .55, hz + f * .55 + .004);
+    g.add(plate);
+    // 뚜껑이 열렸을 때 차지하는 자리 (화면 맞춤용, 보이지 않음)
+    const room = new THREE.Mesh(new THREE.BoxGeometry(lidW, lidD, .05), new THREE.MeshBasicMaterial({ visible: false }));
+    room.position.set(0, h + lidD / 2, -lidD / 2); g.add(room);
     const tag = document.createElement('div');
     tag.className = 'bin-tag'; const tc = tagColors(category); tag.style.background = tc.bg; tag.style.color = tc.fg; tag.textContent = category;
-    const label = new CSS2DObject(tag); label.position.set(0, .72, 0); g.add(label);
+    const label = new CSS2DObject(tag); label.position.set(0, h + .2, hz + .1); g.add(label);
     g.position.set(x, 0, z);
-    return { group: g, mesh, center: new THREE.Vector3(x, .3, z) };
+    return { group: g, mesh, hinge, center: new THREE.Vector3(x, h * .45, z), mouth: new THREE.Vector3(x, h + .25, z + .02) };
   }
 
   // 물건 하나의 3D 모형 (부품마다 피벗을 두어 따로 움직인다)
@@ -825,16 +885,31 @@ export function createMeshViewer(canvas, overlay) {
     const bin = world.bins.get(p.category);
     if (!bin) { p.pivot.visible = false; p.gone = true; return Promise.resolve(); }
     const from = p.pivot.position.clone(), s0 = p.pivot.scale.clone(), r0 = p.pivot.rotation.y;
-    return tween(ctx, 900, (t) => {
+    const rx0 = p.pivot.rotation.x, rz0 = p.pivot.rotation.z; // 눕혀 둔 것(펼친 상자 등)은 날아가며 세워서 입구로 꽂는다
+    // 입구에 들어갈 크기: 부품의 가장 긴 변이 통 입구 폭의 80%가 되게
+    const size = new THREE.Box3().setFromObject(p.pivot).getSize(new THREE.Vector3());
+    const fitK = Math.min(1, (BIN.hz * 2 * .8) / Math.max(size.x, size.y, size.z, .01));
+    const OPEN = -1.95;
+    const lidTo = (a0, a1, ms) => tween(ctx, ms, (t) => { bin.hinge.rotation.x = a0 + (a1 - a0) * ease(t); });
+    const open = bin.hinge.rotation.x < -.5 ? Promise.resolve() : lidTo(bin.hinge.rotation.x, OPEN, 380);
+    const arc = tween(ctx, 820, (t) => {
       const e = ease(t);
-      tmp.copy(from).lerp(bin.center, e); tmp.y += Math.sin(Math.PI * e) * .9;
+      tmp.copy(from).lerp(bin.mouth, e); tmp.y += Math.sin(Math.PI * e) * .7;
       p.pivot.position.copy(tmp);
-      p.pivot.scale.copy(s0).multiplyScalar(Math.max(.001, 1 - .8 * e));
-      p.pivot.rotation.y = r0 + e * Math.PI * 2;
-      if (t >= 1) { p.pivot.visible = false; p.gone = true; }
-    }).then(() => tween(ctx, 500, (t) => { // 통이 받으며 출렁
-      bin.group.scale.setScalar(1 + Math.sin(t * Math.PI * 3) * (1 - t) * .18);
-    }));
+      p.pivot.scale.copy(s0).multiplyScalar(1 + (fitK - 1) * e);
+      p.pivot.rotation.set(rx0 * (1 - e), r0 + e * Math.PI * (Math.abs(rx0) > .5 ? 2 : 1.5), rz0 * (1 - e));
+    });
+    return Promise.all([open, arc])
+      .then(() => tween(ctx, 260, (t) => { // 통 속으로 쏙
+        const e = t * t;
+        p.pivot.position.set(bin.mouth.x, bin.mouth.y + (bin.center.y - bin.mouth.y) * e, bin.mouth.z);
+        if (t >= 1) { p.pivot.visible = false; p.gone = true; }
+      }))
+      .then(() => lidTo(OPEN, 0, 260))
+      .then(() => tween(ctx, 300, (t) => { // 뚜껑이 닫히며 통이 살짝 들썩
+        const k = Math.sin(t * Math.PI * 2) * (1 - t) * .06;
+        bin.group.scale.set(1 + k, 1 - k, 1 + k);
+      }));
   }
 
   function mouthOf(b) {
@@ -991,6 +1066,13 @@ export function createMeshViewer(canvas, overlay) {
       default: break;
     }
     await Promise.all([camHome(ctx), fly(ctx, p)]);
+    // 다 버렸으면 수거함들로 다가가 마무리를 보여 준다
+    if ([...b.parts.values()].every((q) => q.gone) && world.bins.size) {
+      const c = new THREE.Vector3();
+      for (const bin of world.bins.values()) c.add(bin.center);
+      c.divideScalar(world.bins.size).setY(BIN.h * .55);
+      await camTo(ctx, c, 2.2 + world.bins.size * .45, 800);
+    }
   }
 
   // 보는 방향: 그릇처럼 속이 보여야 하는 배달 용기는 더 위에서 내려다본다
