@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
-  binDistance, DEFAULT_KIND, DISTANCE_BAND_M, DROPOFF_KIND_META, loadBins, loadDirectory, MAX_BINS, movePin, nearestBins, PIN_DEBOUNCE_MS, restorePin, SEARCH_RADIUS_M,
+  binDistance, DEFAULT_KIND, DROPOFF_KIND_META, loadBins, loadDirectory, movePin, nearestBins, PIN_DEBOUNCE_MS, restorePin, SEARCH_RADIUS_M,
   type OfficialDirectory as Directory,
-  type BinPosition, type BinResults, type DropoffKind, type NearbyBin, type OfficialMarker,
+  type BinPosition, type BinResults, type DropoffKind, type OfficialMarker, type Point,
 } from "@/domain/bins";
 import { cityDropoffs } from "@/domain/binMarkers";
 import { formatLocateAccuracy, formatNearbyDistance, isCoarseFix, locateUser, type LocateFix } from "@/domain/locateUser";
-import type { RegionSpatialData } from "@/domain/localDropoff";
+import type { TownLevel } from "@/domain/townLevel";
+import type { MapViewMode } from "./BinMap";
 import { matchLocalStations } from "@/domain/stationSearch";
 import "./bins.css";
 import { BinBadge, ROAD_NOTICE, STATION_NOTICE } from "./BinBadge";
@@ -17,15 +18,28 @@ const BinMap = lazy(() => import("./BinMap").catch(() => ({
   default: () => <p role="status">지도를 불러오지 못했어요. 역 검색과 목록을 이용해 주세요.</p>,
 })));
 const radiusLabel = formatNearbyDistance(SEARCH_RADIUS_M, false);
-const CITY_POINT = { lat: 37.5665, lon: 126.978 };
 
-export function NearbyDropoffMap(_: { spatial?: RegionSpatialData }) {
+export interface NearbyDropoffMapProps {
+  defaultCenter: Point;
+  regionLabel: string;
+  viewMode: MapViewMode;
+  activeLevel: TownLevel;
+  realLevel: TownLevel;
+  previewLevel: TownLevel | null;
+  onToggleViewMode: () => void;
+  onSelectPreviewLevel: (level: TownLevel | null) => void;
+  onOpenAtlas: () => void;
+  onOpenHelp: () => void;
+}
+
+export function NearbyDropoffMap(props: NearbyDropoffMapProps) {
   const [pin, setPin] = useState(restorePin);
   const [preview, setPreview] = useState<LocateFix>();
   const position = preview ?? pin.current;
   const [editing, setEditing] = useState(false);
   const [official, setOfficial] = useState<OfficialMarker | null>(null);
   const [query, setQuery] = useState("");
+  const stations = matchLocalStations(query).filter(station => station.subLabel.startsWith("서울"));
   const [online, setOnline] = useState(navigator.onLine);
   const [notice, setNotice] = useState("");
   const [locating, setLocating] = useState(false);
@@ -35,7 +49,6 @@ export function NearbyDropoffMap(_: { spatial?: RegionSpatialData }) {
   const [catalog, setCatalog] = useState<BinResults>();
   const [kinds, setKinds] = useState(new Set<DropoffKind>([DEFAULT_KIND]));
   const [directory, setDirectory] = useState<Directory | null>();
-  const details = useRef(new Map<NearbyBin, HTMLDetailsElement>());
   const result = loaded?.position === position ? loaded?.result : undefined;
   const outside = result?.status === "outside";
   const accuracy = position && position.source !== "manual" ? position.accuracyMeters : undefined;
@@ -71,9 +84,9 @@ export function NearbyDropoffMap(_: { spatial?: RegionSpatialData }) {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    void loadBins(CITY_POINT, ctrl.signal, setCatalog);
+    void loadBins(props.defaultCenter, ctrl.signal, setCatalog);
     return () => ctrl.abort();
-  }, [retry]);
+  }, [props.defaultCenter, retry]);
 
   useEffect(() => {
     if (!position) return;
@@ -131,7 +144,7 @@ export function NearbyDropoffMap(_: { spatial?: RegionSpatialData }) {
     } else apply(fix);
   }
 
-  const summary = !position ? (markers.length ? "서울 전역의 수거함이에요. 내 위치를 확인하면 가까운 곳을 골라 드려요." : "현재 위치를 확인하거나 서울 지도에서 직접 골라 주세요.")
+  const summary = !position ? null
     : !result ? "서울 공공데이터를 확인하고 있어요."
     : outside ? "지금은 서울에서만 쓸 수 있어요. 서울 지도에서 위치를 골라 주세요."
     : result.status === "failed" ? "서울 지역 데이터를 못 불러왔어요."
@@ -142,9 +155,15 @@ export function NearbyDropoffMap(_: { spatial?: RegionSpatialData }) {
     : `반경 ${radiusLabel} 안에 선택한 종류로 등록된 지점이 없어요.`;
 
   return (
-    <section className="card seoul-bins" aria-label="서울 주요 역 근처·일부 구 분리수거통">
-      <h2 className="card-h">서울 주요 역 근처·일부 구 분리수거통</h2>
-      <strong role="status">{summary}</strong>
+    <section className="card seoul-bins" aria-label={`${props.regionLabel} 중심 분리수거함 지도`}>
+      <Suspense fallback={<p role="status">지도를 열고 있어요.</p>}>
+        <BinMap {...props} position={outside && (editing || position?.source !== "gps") ? null : position}
+          markers={markers} editing={editing} official={official}
+          onPick={({ lat, lon }) => apply({ source: "manual", lat, lon })} />
+      </Suspense>
+      {editing && <strong role="status">지도에서 원하는 곳을 눌러 주세요.</strong>}
+      {official && <button type="button" className="btn" onClick={() => setOfficial(null)}>전체 목록의 위치 보기 닫기</button>}
+      {summary && <strong role="status">{summary}</strong>}
       {!online && <span role="status">오프라인이에요. 전에 받은 데이터만 볼 수 있어요.</span>}
       {needsStations && directory === null && <div role="status">역 근처 자료를 못 불러왔어요. <button type="button" className="btn" onClick={requestDirectory}>다시 받기</button></div>}
       {(result?.status === "failed" || catalog?.status === "failed") && <button className="btn" type="button" onClick={() => {
@@ -157,7 +176,7 @@ export function NearbyDropoffMap(_: { spatial?: RegionSpatialData }) {
         <LocationButton locating={locating} retry={!!position || !!notice} measure={measure}
           manual={() => { setOfficial(null); setEditing(true); }} />
         <button type="button" className={`btn${coarse || outside ? " pri" : ""}`} aria-pressed={editing}
-          onClick={() => { if (locating) stopMeasurement(); setOfficial(null); setEditing(!editing); }}>{editing ? "위치 선택 취소" : "서울 지도에서 직접 찍기"}</button>
+          onClick={() => { if (locating) stopMeasurement(); setOfficial(null); setEditing(!editing); }}>{editing ? "위치 선택 취소" : "지도에 직접 찍기"}</button>
         {pin.previous !== undefined && <button type="button" className="btn" onClick={() => apply("undo")}>위치 되돌리기</button>}
       </div>
       {!position && <small>기기 측정에 실패하면 외부 서비스로 IP 기반 위치를 추정해요.</small>}
@@ -166,12 +185,12 @@ export function NearbyDropoffMap(_: { spatial?: RegionSpatialData }) {
         <input type="search" className="input-box" aria-label="역 이름" placeholder="역 이름을 입력해 주세요"
           value={query} onChange={event => setQuery(event.target.value)} />
         <div className="chips">
-          {matchLocalStations(query).filter(station => station.subLabel.startsWith("서울")).map(station => (
+          {stations.map(station => (
             <button type="button" className="chip" key={station.id}
               onClick={() => apply({ lat: station.lat, lon: station.lon, source: "manual" })}>{station.name}</button>
           ))}
         </div>
-        {!matchLocalStations(query).some(station => station.subLabel.startsWith("서울")) &&
+        {!stations.length &&
           <small>등록된 역이 없어요. 지도에서 직접 골라 주세요.</small>}
       </details>
       <div className="chips" role="group" aria-label="찾을 종류">
@@ -187,30 +206,22 @@ export function NearbyDropoffMap(_: { spatial?: RegionSpatialData }) {
         })}
       </div>
       {dates.length > 0 && <small>공공데이터포털 표준데이터 · 기준일 {dates.length === 1 ? dates[0] : `${dates[0]} ~ ${dates.at(-1)}`}</small>}
-      <div>지도 표시: <span className="bin-marker" aria-hidden="true" /> 수거함 · 숫자는 모여 있는 지점 수예요.</div>
-      <small>네모를 누르면 실측인지 대략 위치인지 확인할 수 있어요. 좌표를 못 정한 곳은 아래 전체 목록에서 확인해 주세요.</small>
-      {editing && <strong>지도를 확대하고 원하는 곳을 한 번 눌러 주세요.</strong>}
-      {official && <button type="button" className="btn" onClick={() => setOfficial(null)}>전체 목록의 위치 보기 닫기</button>}
-      <Suspense fallback={<p>지도를 열고 있어요.</p>}>
-        <BinMap position={outside && (editing || position?.source !== "gps") ? null : position} markers={markers} editing={editing} official={official}
-          onPick={({ lat, lon }) => apply({ source: "manual", lat, lon })} />
-      </Suspense>
-      {closest && <small>반경 {radiusLabel} 안에서 최대 {MAX_BINS}곳을 보여 드려요. 직선거리 {DISTANCE_BAND_M}m 구간마다 주소 기준 지점을 먼저 보여 드려요.</small>}
-      {bins.map((bin, i) => (
-        <details key={`${bin.kind}:${bin.lat}:${bin.lon}:${i}`} ref={node => {
-          if (node) details.current.set(bin, node);
-          else details.current.delete(bin);
-        }}>
-          <summary><b>{binDistance(bin, coarse)}</b> <BinBadge {...bin} /> · {bin.name || bin.address}</summary>
-          {bin.precision === "station" && <div>{STATION_NOTICE}</div>}
-          {bin.precision === "road" && <div>{ROAD_NOTICE}</div>}
-          <div>주소: {bin.address || "미등록"}</div>
-          <div>세부 위치: {bin.detail || "미등록"}</div>
-          <div>관리기관: {bin.agency || "미등록"}</div>
-          <div>전화: {bin.phone ? <a href={`tel:${bin.phone.replace(/[^0-9+]/g, "")}`}>{bin.phone}</a> : "미등록"}</div>
-          <div>{bin.precision === "station" ? `${directory?.source} · ${bin.baseDate}` : `기준일: ${bin.baseDate || "미등록"}`}</div>
-        </details>
-      ))}
+      <details>
+        <summary>가까운 수거함 {position && result?.status === "ready" && `· ${bins.length}곳`}</summary>
+        {!position && <small>내 위치를 확인하거나 지도에서 위치를 골라 주세요.</small>}
+        {bins.map((bin, i) => (
+          <details key={`${bin.kind}:${bin.lat}:${bin.lon}:${i}`}>
+            <summary><b>{binDistance(bin, coarse)}</b> <BinBadge {...bin} /> · {bin.name || bin.address}</summary>
+            {bin.precision === "station" && <div>{STATION_NOTICE}</div>}
+            {bin.precision === "road" && <div>{ROAD_NOTICE}</div>}
+            <div>주소: {bin.address || "미등록"}</div>
+            <div>세부 위치: {bin.detail || "미등록"}</div>
+            <div>관리기관: {bin.agency || "미등록"}</div>
+            <div>전화: {bin.phone ? <a href={`tel:${bin.phone.replace(/[^0-9+]/g, "")}`}>{bin.phone}</a> : "미등록"}</div>
+            <div>{bin.precision === "station" ? `${directory?.source} · ${bin.baseDate}` : `기준일: ${bin.baseDate || "미등록"}`}</div>
+          </details>
+        ))}
+      </details>
       <OfficialDirectory data={directory} load={requestDirectory} address={closest?.address} onShow={marker => { if (locating) stopMeasurement(); setEditing(false); setOfficial(marker); }} />
     </section>
   );

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BIN_TIMEOUT_MS, loadBinCsv, SEOUL_BBOX } from "./binCsv";
 import { formatNearbyDistance, type LocateFix } from "./locateUser";
 
 // A neighborhood walk, not a city-wide trip.
@@ -6,7 +7,7 @@ export const SEARCH_RADIUS_M = 1500;
 // Bound the nearby list on a phone. The map clusters every coordinated point.
 export const MAX_BINS = 20;
 // Bound mobile downloads so a stalled request always exposes retry.
-export const BIN_TIMEOUT_MS = 8000;
+export { BIN_TIMEOUT_MS };
 // Merge consecutive map taps before starting a regional download.
 export const PIN_DEBOUNCE_MS = 180;
 
@@ -114,15 +115,28 @@ function cachedJson<T>(code: string, schema: z.ZodType<T>, request: typeof fetch
 export function createBinLoader(request: typeof fetch = fetch) {
   const index = cachedJson("index", indexSchema, request);
   const shard = cachedJson("서울", shardSchema, request);
+  let merged: Promise<BinRow[]> | undefined;
+  async function loadRows() {
+    const [json, csv] = await Promise.all([shard().catch(() => null), loadBinCsv(request)]);
+    if (!json && !csv.length) throw new Error("수거함 자료를 불러오지 못했어요.");
+    const seen = new Set<string>();
+    return [...(json?.rows ?? []), ...csv].filter(([type, lat, lon, name, , detail, sub]) => {
+      const key = `${type}:${lat}:${lon}:${(detail || name).replace(/\s+/g, "")}:${sub}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
   return async (point: Point, signal: AbortSignal, publish: (result: BinResults) => void) => {
     let result: BinResults;
     try {
-      const { shards: [{ bbox: [south, west, north, east] }] } = await index();
+      const [south, west, north, east] = await index().then(data => data.shards[0].bbox, () => SEOUL_BBOX);
       if (signal.aborted) return;
       result = point.lat >= south && point.lat <= north && point.lon >= west && point.lon <= east
-        ? { status: "ready", rows: (await shard()).rows }
+        ? { status: "ready", rows: await (merged ??= loadRows()) }
         : { status: "outside" };
     } catch {
+      merged = undefined;
       result = { status: "failed" };
     }
     if (!signal.aborted) publish(result);

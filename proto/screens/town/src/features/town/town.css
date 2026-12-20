@@ -1,0 +1,104 @@
+.town-screen, .clean-card, .community-box, .stats-bars, .eco-card, .help-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.town-screen { gap: 18px; }
+.clean-card .card-h, .eco-card .card-h { margin: 0; }
+.clean-head, .clean-ticks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.lv-badge, .region-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 2px solid var(--ol);
+  font: 700 13px/18px var(--f);
+  background: var(--yellow);
+}
+.region-pill {
+  background: var(--green-l);
+  font-size: 12px;
+}
+.clean-meter, .stats-bar-track {
+  overflow: hidden;
+  background: var(--cream-2);
+  border: 2px solid var(--ol);
+}
+.clean-meter {
+  height: 24px;
+  border-width: var(--px);
+}
+.clean-meter-fill, .stats-bar-fill {
+  display: block;
+  max-width: 100%;
+  height: 100%;
+  background: var(--green);
+  box-shadow: inset 0 -3px 0 var(--green-d);
+}
+.clean-ticks {
+  color: var(--sub);
+  font: 500 12px/18px var(--f);
+}
+.community-box {
+  padding: 12px;
+  background: var(--cream);
+  border: 2px solid var(--ol);
+}
+.stats-tiles, .eco-grid, .atlas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr));
+  gap: 8px;
+}
+.stats-tile, .eco-tile, .atlas-slot {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 4px;
+  border: 2px solid var(--ol);
+  text-align: center;
+  font: 500 12px/18px var(--f);
+  font-variant-numeric: tabular-nums;
+  background: var(--paper);
+}
+.stats-tile strong, .eco-tile strong {
+  font: 700 17px/24px var(--f);
+}
+.stats-bars {
+  gap: 8px;
+  font: 500 12px/18px var(--f);
+}
+.stats-bar-track {
+  min-width: 0;
+  height: 16px;
+}
+.eco-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.eco-tile { background: var(--green-l); }
+.eco-tile:nth-child(2) { background: var(--sky-2); }
+.eco-tile:nth-child(3) { background: var(--amber-l); }
+.atlas-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-block: 12px;
+}
+.atlas-slot {
+  min-height: 80px;
+  background: var(--green-l);
+}
+.atlas-slot.empty {
+  border-style: dashed;
+  background: var(--cream);
+  color: var(--sub);
+}
+.help-list {
+  padding-inline-start: 20px;
+  font-size: 14px;
+  line-height: 22px;
+}
+.help-list li::marker { color: var(--green-t); }
