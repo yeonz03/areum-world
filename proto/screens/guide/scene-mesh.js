@@ -345,14 +345,14 @@ function sinkModel() {
   hole.rotation.x = -Math.PI / 2; hole.position.set(0, H - depth + .004, 0);
   g.add(drain, hole);
   // 수도꼭지: 뒤쪽 상판에서 올라와 개수대 쪽으로 굽는다
-  const zb = -hz - .09;
+  const zb = -hz - .09, fx = -hx * .55; // 뒤 왼쪽 구석 (들고 온 물건과 부딪히지 않게)
   const base = new THREE.Mesh(new THREE.CylinderGeometry(.04, .045, .05, 20), chrome);
-  base.position.set(0, H + .025, zb);
+  base.position.set(fx, H + .025, zb);
   const pipe = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, H + .04, zb), new THREE.Vector3(0, H + .34, zb), new THREE.Vector3(0, H + .44, zb + .1),
-    new THREE.Vector3(0, H + .4, zb + .22), new THREE.Vector3(0, H + .3, zb + .26)]), 40, .021, 12), chrome);
+    new THREE.Vector3(fx, H + .04, zb), new THREE.Vector3(fx, H + .34, zb), new THREE.Vector3(fx, H + .44, zb + .1),
+    new THREE.Vector3(fx, H + .4, zb + .22), new THREE.Vector3(fx, H + .3, zb + .26)]), 40, .021, 12), chrome);
   const lever = new THREE.Mesh(new RoundedBoxGeometry(.03, .02, .12, 2, .008), chrome);
-  lever.position.set(0, H + .2, zb - .03); lever.rotation.x = .4;
+  lever.position.set(fx, H + .2, zb - .03); lever.rotation.x = .4;
   for (const m of [base, pipe, lever]) { m.castShadow = true; g.add(m); }
   // 개수대에 고이는 물 (붓는 만큼 차오르고 배수구로 빠진다)
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(hx * 1.85, hz * 1.85), new THREE.MeshStandardMaterial({ color: '#7cc0ea', roughness: .05, transparent: true, opacity: 0, depthWrite: false }));
@@ -984,7 +984,8 @@ export function createMeshViewer(canvas, overlay) {
     const fill = b.body?.fill, plane = fill?.userData.plane, lvl = fill?.userData.lvl ?? .7;
     // 몸통 가운데를 축으로 기울인다 (바닥을 뚫지 않게)
     const ang = 1.95, hc = S.h / 2;
-    const tilt = (a, up) => { root.rotation.z = a; root.position.set(hc * Math.sin(a), hc - hc * Math.cos(a) + up, 0); };
+    // a: 기울기, up: 들어 올린 높이, cx: 싱크대 쪽으로 옮긴 거리
+    const tilt = (a, up, cx = 0) => { root.rotation.z = a; root.position.set(hc * Math.sin(a) + cx, hc - hc * Math.cos(a) + up, 0); };
     const mouth = mouthOf(b);
     const axis = new THREE.Vector3(), mw = new THREE.Vector3(), box = new THREE.Box3();
     // 수평 표면 높이: 기울기에 따라 단면이 넓어지며 낮아지되, 입구보다 높을 수 없다
@@ -1001,17 +1002,18 @@ export function createMeshViewer(canvas, overlay) {
     const flowDir = () => axis.set(0, 1, 0).applyQuaternion(root.quaternion).multiplyScalar(.9);
 
     // 싱크대 자리: 다 기울였을 때 물줄기가 개수대 바닥 높이에 닿는 곳
-    let sink = null, up = .15;
+    let sink = null, up = .15, carry = 0;
     if (!ctx.instant) {
-      // 싱크대 위로 들고 붓는다: 기울였을 때 몸통 아랫면이 개수대 테두리보다 높게
+      // 싱크대는 물건 왼쪽에 떨어뜨려 둔다 (하부장 오른쪽 끝이 물건에서 한 뼘 떨어지게)
+      const sx = -(S.ext + .15) - (SINK.hx + .16);
+      // 물건을 들어(테두리보다 높게) 싱크대 위로 옮겨 붓는다
       tilt(ang, 0); root.updateMatrixWorld(true);
-      up = Math.max(.15, SINK.H + .12 - new THREE.Box3().setFromObject(root).min.y);
+      up = Math.max(SINK.H + .1, SINK.H + .12 - new THREE.Box3().setFromObject(root).min.y);
       tilt(ang, up); level();
       const q = mw.clone(), v = flowDir(), yHit = SINK.H - SINK.depth * .5;
       for (let k = 0; k < 80 && q.y > yHit; k++) { q.addScaledVector(v, .01); v.addScaledVector(G, .01); }
+      carry = Math.min(0, sx + .08 - q.x); // 물줄기가 개수대 가운데쯤 떨어지게
       tilt(0, 0); level();
-      // 기운 몸통 밑으로 들어가지 않게 왼쪽으로 비켜 둔다
-      const sx = q.x;
       sink = sinkModel();
       sink.group.position.set(sx, 0, 0);
       sink.group.scale.set(1, .001, 1);
@@ -1019,17 +1021,21 @@ export function createMeshViewer(canvas, overlay) {
       world.group.add(sink.group);
       basin = { x: sx, z: 0, y: SINK.H - SINK.depth + .012 };
     }
-    const camT = new THREE.Vector3(sink ? sink.group.position.x * .55 : -S.h * .45, Math.max(S.h * .35, .45), 0);
+    const camT = new THREE.Vector3(sink ? sink.group.position.x * .5 : -S.h * .45, Math.max(S.h * .35, .5), 0);
     // 앞줄에 놓인 수거함은 싱크대를 가리니 비우는 동안 잠깐 내려 둔다
     const front = sink ? [...world.bins.values()].filter((bin) => bin.group.position.z > .3) : [];
     const binsTo = (k0, k1, ms) => tween(ctx, ms, (t) => { const k = Math.max(.001, k0 + (k1 - k0) * ease(t)); for (const bin of front) { bin.group.scale.setScalar(k); for (const c of bin.group.children) if (c.isCSS2DObject) c.visible = k > .3; } });
     await Promise.all([
-      camTo(ctx, camT, S.h * 1.2 + 3),
+      camTo(ctx, camT, S.h * 1.2 + 3.5),
       sink ? tween(ctx, 600, (t) => { sink.group.scale.y = Math.max(.001, ease(t)); }) : null,
       front.length ? binsTo(1, 0, 400) : null,
     ]);
     await tween(ctx, 400, (t) => { for (const c of caps) { c.pivot.position.y = c.home.y + .35 * ease(t); c.pivot.rotation.y = 3 * ease(t); } });
-    await tween(ctx, 900, (t) => { tilt(ang * ease(t), up * ease(t)); level(); });
+    // 먼저 들어 올리고(싱크대 테두리를 넘게), 옮기면서 기울인다
+    await tween(ctx, 1100, (t) => {
+      const lift = ease(seg(t, 0, .4)), move = ease(seg(t, .3, 1));
+      tilt(ang * move, up * lift, carry * move); level();
+    });
     const fillKind = b.item.fill;
     let lastIce = 0;
     await tween(ctx, 1600, (t) => {
@@ -1049,7 +1055,8 @@ export function createMeshViewer(canvas, overlay) {
     if (fill) fill.visible = false;
     const op0 = sink?.pool.material.opacity ?? 0;
     await tween(ctx, 700, (t) => { // 세우는 동안 고인 물은 배수구로 빠진다
-      const e = ease(t); tilt(ang * (1 - e), up * (1 - e));
+      const move = 1 - ease(seg(t, 0, .7)), lift = 1 - ease(seg(t, .6, 1)); // 세우며 제자리로 옮긴 뒤 내려놓는다
+      tilt(ang * move, up * lift, carry * move);
       if (sink) { sink.pool.material.opacity = op0 * (1 - t); sink.pool.scale.setScalar(1 - .7 * t); }
     });
     await tween(ctx, 350, (t) => { for (const c of caps) { c.pivot.position.y = c.home.y + .35 * (1 - ease(t)); c.pivot.rotation.y = 3 * (1 - ease(t)); } });
@@ -1082,9 +1089,25 @@ export function createMeshViewer(canvas, overlay) {
       const oy = o === p.mesh ? 0 : o.position.y;
       Ps.push({ g: o.geometry, pos: o.geometry.attributes.position, orig: Float32Array.from(o.geometry.attributes.position.array), oy, lift: oy ? .012 : 0 });
     });
-    const riders = p.pivot.children.filter((c) => c !== p.mesh).map((c) => ({ c, y0: c.position.y }));
+    // 몸통에 닫아 둔 뚜껑: 밟기 전에 열어 옆에 두었다가, 밟은 뒤 다시 닫는다 (공기가 빠져야 납작해진다)
+    const capParts = [...b.parts.values()].filter((q) => q.role === 'cap' && !q.gone && q.pivot.parent === p.pivot);
+    const capPivots = new Set(capParts.map((q) => q.pivot));
+    const riders = p.pivot.children.filter((c) => c !== p.mesh && !capPivots.has(c)).map((c) => ({ c, y0: c.position.y }));
     const kind = b.kind === 'can' ? 'can' : 'bottle';
     const R0 = b.S.ext, y0 = p.pivot.position.y;
+    const capsOff = capParts.map((q) => ({ q, local: q.pivot.position.clone() }));
+    if (capsOff.length) {
+      await tween(ctx, 450, (t) => { // 돌려서 연다
+        const e = ease(t);
+        for (const c of capsOff) { c.q.pivot.position.y = c.local.y + .22 * e; c.q.pivot.rotation.y = 4 * e; }
+      });
+      for (const c of capsOff) b.root.attach(c.q.pivot); // 몸통에서 떼어 바닥 옆에 둔다
+      const placed = capsOff.map((c, k) => ({ c, from: c.q.pivot.position.clone(), to: new THREE.Vector3(p.pivot.position.x - b.S.h * .45 - k * .3, .1, R0 + .3) }));
+      await tween(ctx, 450, (t) => {
+        const e = ease(t);
+        for (const { c, from, to } of placed) { c.q.pivot.position.lerpVectors(from, to, e); c.q.pivot.position.y += Math.sin(Math.PI * e) * .25; }
+      });
+    }
     await tween(ctx, 650, (t) => { // 눕히기 (모서리가 바닥을 뚫지 않게 살짝 들며)
       const e = ease(t);
       p.pivot.rotation.z = Math.PI / 2 * e;
@@ -1114,6 +1137,29 @@ export function createMeshViewer(canvas, overlay) {
     });
     await tween(ctx, 400, (t) => { sole.position.y = top(1) + .7 * ease(t); sole.material.opacity = 1 - t; });
     sole.removeFromParent(); sole.geometry.dispose(); sole.material.dispose();
+    if (capsOff.length) { // 납작해진 병 입구에 뚜껑을 다시 돌려 닫는다
+      const L = crushLen(kind, 1);
+      const back = capsOff.map((c) => {
+        p.pivot.attach(c.q.pivot);
+        const at = new THREE.Vector3(c.local.x, (c.local.y + p.home.y) * L - p.home.y, c.local.z);
+        return { c, at, from: c.q.pivot.position.clone(), q0: c.q.pivot.quaternion.clone() };
+      });
+      const qId = new THREE.Quaternion(), qTmp = new THREE.Quaternion(), spin = new THREE.Quaternion();
+      await tween(ctx, 500, (t) => { // 입구 앞까지 가져온다
+        const e = ease(t);
+        for (const k of back) {
+          k.c.q.pivot.position.lerpVectors(k.from, k.at.clone().setY(k.at.y + .22), e);
+          k.c.q.pivot.quaternion.copy(qTmp.copy(k.q0).slerp(qId, e));
+        }
+      });
+      await tween(ctx, 450, (t) => { // 돌려 닫는다
+        const e = ease(t);
+        for (const k of back) {
+          k.c.q.pivot.position.set(k.at.x, k.at.y + .22 * (1 - e), k.at.z);
+          k.c.q.pivot.quaternion.copy(spin.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -4 * (1 - e)));
+        }
+      });
+    }
   }
 
   // 테이프: 한쪽 끝을 잡고 촤자작 끊어지듯 뜯어 낸다. 뜯긴 부분은 잡아당기는 쪽으로 곧게 들린다
