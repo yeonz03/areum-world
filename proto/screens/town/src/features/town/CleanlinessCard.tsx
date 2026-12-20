@@ -53,7 +53,7 @@ export function CleanlinessCard({ aw, region, realLevel, activeLevel, isPreviewi
         ) : (
           <div className="stats-bars">
             {community.byCat.slice(0, 5).map(({ cat, label, n, pct, color }) => (
-              <div key={cat} style={{ display: "grid", gridTemplateColumns: "6em 1fr 4em", alignItems: "center", gap: 8 }}>
+              <div key={cat} style={{ display: "grid", gridTemplateColumns: "6em 1fr 4em", alignItems: "center", gap: 9 }}>
                 <span>{label}</span>
                 <div className="stats-bar-track">
                   <div className="stats-bar-fill" style={{ width: `${pct}%`, backgroundColor: color }} />

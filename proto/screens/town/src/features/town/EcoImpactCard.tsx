@@ -12,7 +12,7 @@ export function EcoImpactCard({ aw }: { aw: AwSummary }) {
         <div className="eco-tile"><span>절약 전력</span><strong>{impact.energySavedWh} Wh</strong></div>
         <div className="eco-tile"><span>생태 회복 지수</span><strong>{impact.ecoRecoveryPct}%</strong></div>
       </div>
-      <a className="btn pri" href="../../home/">홈에서 분리배출 기록하기</a>
+      <a className="btn" href="../../home/">홈에서 분리배출 기록하기</a>
       <small>{impact.sourceNote}</small>
     </section>
   );

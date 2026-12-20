@@ -30,7 +30,7 @@ h1:focus, h2:focus { outline: none; }
   position: relative; display: flex; flex-direction: column; max-width: 420px; min-height: 100vh; min-height: 100dvh; margin: 0 auto;
   background: var(--cream) radial-gradient(var(--cream-2) 1.5px, transparent 1.6px) 0 0 / 12px 12px;
 }
-main { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 18px 18px 24px; }
+main { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 18px 16px 24px; }
 .spr, .ico { display: block; flex: none; }
 .spr svg, .ico svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .ico { width: 20px; height: 18px; }
@@ -53,7 +53,7 @@ main { flex: 1; display: flex; flex-direction: column; gap: 18px; padding: 18px 
 /* 머리 */
 .top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; min-height: 54px; padding: 3px 6px; background: var(--paper); box-shadow: 0 3px 0 var(--ol); }
 .top h1 { flex: 1; font: 700 22px/30px var(--f-ui); letter-spacing: -.5px; }
-.top.home { padding-left: 18px; gap: 9px; }
+.top.home { padding-left: 16px; gap: 9px; }
 .logo { width: 30px; height: 30px; }
 a:is(.btn, .region) { color: inherit; text-decoration: none; }
 .region { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 12px; font-weight: 500; }
@@ -202,7 +202,7 @@ nav [aria-current] { color: var(--green-t); font-weight: 700; }
 .num { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; background: var(--ol); color: #fff; font: 700 15px/22px var(--f-ui); }
 .hit .num { position: absolute; left: 3px; top: 3px; } .hit.loose .num { position: static; }
 .hit[aria-pressed="true"] .num, .card .num { background: var(--green-t); }
-.cards { position: relative; display: flex; flex: none; gap: 15px; margin: -6px -18px; padding: 9px 39px 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.cards { position: relative; display: flex; flex: none; gap: 15px; margin: -6px -16px; padding: 9px 37px 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .cards::-webkit-scrollbar { display: none; }
 .cards > .card { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; } .cards.one-card { padding-inline: 21px; }
 /* 카드 크기는 모두 같다: 높이를 맞추고 남는 자리는 가이드 줄 위에 둔다 */
@@ -223,7 +223,7 @@ nav [aria-current] { color: var(--green-t); font-weight: 700; }
 @media (max-height: 700px) { .photo img, .photo.mine img { max-height: 162px; } .photo:not(.mine) { align-self: center; } .photo:not(.mine) img { width: auto; } }
 .rowlink { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 6px; border-top: 2px solid var(--cream-2); color: inherit; font: 500 15px/22px var(--f-ui); text-decoration: none; }
 .rowlink .ico-next { width: 9px; height: 12px; margin-left: auto; }
-.foot { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 12px; margin: auto -18px -24px; padding: 12px 18px calc(24px + env(safe-area-inset-bottom)); background: var(--cream); }
+.foot { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 12px; margin: auto -16px -24px; padding: 12px 16px calc(24px + env(safe-area-inset-bottom)); background: var(--cream); }
 .foot .btn { flex: none; box-shadow: var(--box); min-height: 57px; }
 
 /* 이름 검색 · 결과 수정 창 */

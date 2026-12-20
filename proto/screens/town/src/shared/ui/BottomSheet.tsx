@@ -96,7 +96,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ open, title, onClose, 
               style={{
                 width: 44,
                 height: 5,
-                background: "var(--line)",
+                background: "var(--sub)",
                 margin: "0 auto 12px",
                 cursor: "grab",
               }}

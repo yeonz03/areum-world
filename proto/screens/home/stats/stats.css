@@ -15,5 +15,5 @@
 .rank li:first-child { border-top: 0; }
 .rank .r { width: 18px; color: var(--sub); font-size: 13px; }
 .rank .n { margin-left: auto; font-size: 13px; }
-.top .iconbtn { margin-right: 3px; color: inherit; }
+.top .iconbtn { margin-left: -4px; margin-right: 3px; color: inherit; }
 .rank { margin: 0; padding: 0; list-style: none; }

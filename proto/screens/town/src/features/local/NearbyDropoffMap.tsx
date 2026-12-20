@@ -156,13 +156,14 @@ export function NearbyDropoffMap({ belowMap, ...props }: NearbyDropoffMapProps) 
     : `반경 ${radiusLabel} 안에 선택한 종류로 등록된 지점이 없어요.`;
 
   return (
-    <section className="card seoul-bins" aria-label={`${props.regionLabel} 중심 분리수거함 지도`}>
+    <section className="seoul-bins" aria-label={`${props.regionLabel} 중심 분리수거함 지도`}>
       <Suspense fallback={<p role="status">지도를 열고 있어요.</p>}>
         <BinMap {...props} position={outside && (editing || position?.source !== "gps") ? null : position}
           markers={markers} editing={editing} official={official}
           onPick={({ lat, lon }) => apply({ source: "manual", lat, lon })} />
       </Suspense>
       {belowMap}
+      <div className="card seoul-bins-tools">
       {editing && <strong role="status">지도에서 원하는 곳을 눌러 주세요.</strong>}
       {official && <button type="button" className="btn" onClick={() => setOfficial(null)}>전체 목록의 위치 보기 닫기</button>}
       {summary && <strong role="status">{summary}</strong>}
@@ -225,6 +226,7 @@ export function NearbyDropoffMap({ belowMap, ...props }: NearbyDropoffMapProps) 
         ))}
       </details>
       <OfficialDirectory data={directory} load={requestDirectory} address={closest?.address} onShow={marker => { if (locating) stopMeasurement(); setEditing(false); setOfficial(marker); }} />
+      </div>
     </section>
   );
 }

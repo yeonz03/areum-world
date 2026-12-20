@@ -63,7 +63,7 @@ a.chipbtn { display: inline-flex; align-items: center; text-decoration: none; co
 
 
 /* 가이드 공통: 뒤로 가기, 홈에서 온 품목 안내, 시연용 예시 표시 */
-.back { flex: none; display: grid; place-items: center; width: 45px; height: 45px; margin: calc(-1 * var(--sp-2)) 0; color: var(--ink); text-decoration: none; }
+.back { flex: none; display: grid; place-items: center; width: 45px; height: 45px; margin: calc(-1 * var(--sp-3)) 0 calc(-1 * var(--sp-3)) -15px; color: var(--ink); text-decoration: none; }
 .opened p { margin: 0 0 var(--sp-2); }
 .opened .linkbtn { padding-left: 0; }
 .demo-tag { display: inline-block; margin-left: var(--sp-2); padding: 0 var(--sp-2); background: var(--yellow); color: var(--ink); font: 500 var(--fs-caption)/16px var(--f-ui); }

@@ -16,12 +16,11 @@
   --yellow: #ffd25e;
   --red: #f26b6b;
   --amber-l: #fff0c7;
-  --line: #d8cfbd;
   --sky-2: #dff4ff;
   --px: 3px;
   --frame: 420px;
   --f: 'NanumSquareNeo', 'Apple SD Gothic Neo', system-ui, sans-serif;
-  --lift: 0 3px 0 rgb(43 43 58 / 18%);
+  --lift: 0 6px 0 rgb(43 43 58 / 18%);
 }
 
 *, *::before, *::after {
@@ -41,6 +40,7 @@ body {
 }
 
 h1, h2, h3, p { margin: 0; }
+b, strong { font-weight: 700; }
 h1, h2, h3 {
   min-width: 0;
   text-wrap: balance;
@@ -110,7 +110,7 @@ button:disabled { cursor: default; color: var(--sub); }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
 }
 .card-h {
   margin-bottom: 12px;
@@ -125,7 +125,7 @@ button:disabled { cursor: default; color: var(--sub); }
 }
 .tiny, small {
   font-size: 12px;
-  line-height: 18px;
+  line-height: 16px;
 }
 
 .btn, .chip, .pill {
@@ -142,7 +142,7 @@ button:disabled { cursor: default; color: var(--sub); }
 .btn, .chip {
   min-width: 44px;
   min-height: 44px;
-  padding: 8px;
+  padding: 9px;
 }
 .btn {
   padding-inline: 12px;
@@ -159,7 +159,7 @@ button:disabled { cursor: default; color: var(--sub); }
   color: var(--paper);
 }
 .btn.sm {
-  padding-inline: 8px;
+  padding-inline: 9px;
   font-size: 13px;
 }
 .btn:active, .chip:active, .tabbar a:active {
@@ -175,7 +175,7 @@ button:disabled { cursor: default; color: var(--sub); }
   min-width: 0;
   width: 100%;
   min-height: 44px;
-  padding: 8px;
+  padding: 9px;
   background: var(--paper);
   border: 2px solid var(--ol);
   font-size: 16px;
