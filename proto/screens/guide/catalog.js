@@ -59,7 +59,7 @@ async function openThing(i, from = 0) {
   $('summary').textContent = item.summary;
   $('hint').textContent = '';
   $('playbar').hidden = $('stepbox').hidden = $('to-disposal').hidden = false;
-  $('to-disposal').href = `disposal.html${itemUrl(i, { fromHome: opened.fromHome })}`;
+  $('to-disposal').href = $('menu-disposal').href = `disposal.html${itemUrl(i, { fromHome: opened.fromHome })}`;
   // 홈에서 고른 부품이 있으면 그 앞 단계는 바로 끝낸 상태로 둔다
   for (; done < from; done++) await viewer.play(steps[done], { instant: true });
   if (my !== gen) return;

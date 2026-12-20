@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>입체 도감 · 가이드</title>
+  <title>가이드 · 아름다운 세상</title>
   <link rel="stylesheet" href="base.css">
   <link rel="stylesheet" href="guide.css">
   <script type="importmap">
@@ -15,8 +15,13 @@
 </head>
 <body>
 <div class="app">
-  <header class="top"><a class="back" href="index.html" aria-label="가이드로"><span class="ico" data-ico="back" data-scale="3"></span></a><h1>입체 도감</h1></header>
+  <header class="top"><span class="logo spr" data-sprite="logo" aria-hidden="true"></span><h1>가이드</h1></header>
   <main class="screen">
+    <nav class="chips g-menu" aria-label="가이드 메뉴">
+      <a class="chipbtn" href="catalog.html" aria-current="page">입체 도감</a>
+      <a class="chipbtn" id="menu-disposal" href="disposal.html">배출 방법</a>
+      <a class="chipbtn" href="rules.html">우리 동네 규칙</a>
+    </nav>
     <div class="card pbox opened" id="opened" aria-live="polite" hidden></div>
     <div>
       <p class="caption">분류 고르기 <span class="demo-tag">시연용 예시</span></p>
@@ -38,7 +43,7 @@
   </main>
   <nav class="tabbar" aria-label="메뉴">
     <a href="../home/"><span class="ico" data-ico="cam"></span>홈</a>
-    <a href="index.html" class="on" aria-current="page"><span class="ico" data-ico="book"></span>가이드</a>
+    <a href="catalog.html" class="on" aria-current="page"><span class="ico" data-ico="book"></span>가이드</a>
     <a href="../town/dist/"><span class="ico" data-ico="house"></span>우리 동네</a>
     <a href="../settings/"><span class="ico" data-ico="gear"></span>설정</a>
   </nav>

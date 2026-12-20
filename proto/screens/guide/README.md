@@ -2,7 +2,7 @@
 
 | 기능 | 화면 | 핵심 규칙 파일 |
 |---|---|---|
-| 가이드 첫 화면 | `index.html` | `handoff.js` 홈에서 넘겨받은 품목을 각 화면 링크에 이어 줌 |
+| 가이드 첫 화면 | `index.html` → `catalog.html` | 가이드 탭을 누르면 입체 도감(G1)이 바로 열림. 홈에서 넘긴 품목(`?item=…`)도 그대로 넘김. 배출 방법(G3)·동네 규칙(G4)은 도감 위쪽 메뉴 |
 | G1 입체 도감 (예전 G2 분리 연습 포함) | `catalog.html` · `catalog.js` | `catalog-logic.js` 분류 탭·분해 단계 순서, `scene-mesh.js` 실사 3D와 분해 동작(비우기·돌려 빼기·라벨 뜯기·찌그러뜨리기·펼치기) |
 | G3 수거통과 배출 방법 | `disposal.html` · `disposal.js` | `bin-guide.js` 수거통·내놓는 날 → 주의점 |
 | G4 공식 규칙과 기준일 | `rules.html` · `rules.js` | `regions.js` 기본 지역 읽기·규칙 보기, `rules-data.js` 지역 데이터 |
@@ -31,9 +31,9 @@ cd proto/screens/guide && node --test 'tests/*.test.js'
 
 ## 화면
 
-| 첫 화면 | G1 선반 | G1 분해 | G3 | G4 |
-|---|---|---|---|---|
-| ![](screenshots/01-hub-from-home.jpg) | ![](screenshots/02-g1-shelf.jpg) | ![](screenshots/03-g1-peel-from-home.jpg) | ![](screenshots/04-g3-from-home.jpg) | ![](screenshots/06-g4-home-region.jpg) |
+| 첫 화면(G1 선반) | G1 분해 | G3 | G4 |
+|---|---|---|---|
+| ![](screenshots/01-guide-first-screen.jpg) | ![](screenshots/03-g1-peel-from-home.jpg) | ![](screenshots/04-g3-from-home.jpg) | ![](screenshots/06-g4-home-region.jpg) |
 
 ## 변경 이력
 
@@ -42,4 +42,4 @@ cd proto/screens/guide && node --test 'tests/*.test.js'
 | 버전 | 날짜 | PR | 내용 |
 |---|---|---|---|
 | v0.1 | 2026.12.18 | #6 · #9 · #10 · #11 | G1 입체 도감 · G2 분리 연습 · G3 배출 방법(가이드에 없는 품목은 간단 카드) · G4 지역 규칙, 지역 비교를 G4 하위 화면으로 통합, 아래 탭 통일 |
-| v0.2 | 2026.12.20 | (PR 전) | G1·G2를 입체 도감 하나로 합침: 분류 탭 → 3D 선반 → 물건을 누르면 비우기·라벨 뜯기·찌그러뜨리기 등 분해 동작을 차례로 재생. 실사만 남기고 툰·분리 퀴즈 제거, G3 분리 순서 칸 제거 |
+| v0.2 | 2026.12.20 | (PR 전) | G1·G2를 입체 도감 하나로 합침: 분류 탭 → 3D 선반 → 물건을 누르면 비우기·라벨 뜯기·찌그러뜨리기 등 분해 동작을 차례로 재생. 실사만 남기고 툰·분리 퀴즈 제거, G3 분리 순서 칸 제거. 가이드 탭을 누르면 입체 도감이 바로 열리고 G3·G4는 위쪽 메뉴로 |
