@@ -62,3 +62,39 @@ test('알림: 공휴일 등 쉬는 날은 그 종류를 뺀다', () => {
   const rested = Object.entries(ZONE.rules).filter(([, r]) => r.exceptions.some((x) => /·공휴일은 배출 금지/.test(x))).map(([k]) => k);
   assert.ok(dueKinds(ZONE, xmas).every((k) => !rested.includes(k.id)));
 });
+
+/* ---------- 우리 건물 규칙 · 데이터 지우기 ---------- */
+import { BUILDING_KEY, readBuilding, writeBuilding, setBuildingOn, buildingSummary, clearAw, recordIds } from '../building.js';
+const mem2 = (init = {}) => { const m = new Map(Object.entries(init)); return {
+  getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k),
+  key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } }; };
+
+test('건물 규칙: 이름이 없으면 저장하지 않고, 깨진 값은 등록 안 함', () => {
+  const s = mem2();
+  assert.equal(readBuilding(s), null);
+  assert.equal(writeBuilding(s, { name: '  ' }), false);
+  assert.equal(readBuilding(mem2({ [BUILDING_KEY]: '{깨짐' })), null);
+});
+
+test('건물 규칙: 저장·요약·적용 끄기', () => {
+  const s = mem2();
+  assert.equal(writeBuilding(s, { name: ' ○○오피스텔 ', place: '지하 1층', from: '18:00', to: '24:00', food: '' }), true);
+  const b = readBuilding(s);
+  assert.equal(b.name, '○○오피스텔');
+  assert.equal(b.from, '', '24:00은 시각이 아니라서 시간 둘 다 비운다');
+  assert.equal(buildingSummary(b), '지하 1층');
+  writeBuilding(s, { name: 'A', from: '18:00', to: '23:59', food: '1층' });
+  assert.equal(buildingSummary(readBuilding(s)), '분리수거장 위치 미입력 · 18:00~23:59 · 음식물 1층');
+  assert.equal(readBuilding(s).on, true);
+  setBuildingOn(s, false);
+  assert.equal(readBuilding(s).on, false);
+});
+
+test('데이터 지우기: aw. 값만 지우고, 서버에서 지울 기록 번호를 먼저 알려 준다', () => {
+  const s = mem2({ 'aw.region': 'x', 'aw.records': '[{"id":"r1"},{"id":"r2"},{}]', 'aw.device': 'd', other: 'keep' });
+  assert.deepEqual(recordIds(s), ['r1', 'r2']);
+  assert.equal(clearAw(s), 3);
+  assert.equal(s.getItem('other'), 'keep');
+  assert.equal(s.getItem('aw.region'), null);
+  assert.deepEqual(recordIds(mem2({ 'aw.records': '깨짐' })), []);
+});
