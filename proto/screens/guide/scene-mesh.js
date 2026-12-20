@@ -27,7 +27,7 @@ function pouchThickness(x, y, P = POUCH) {
 const CAN = [[0, .3], [.03, .37], [.1, .4], [1.3, .4], [1.4, .35], [1.46, .33]];
 const CAN_TOP = 1.46;
 // 소주병(360ml): 곧은 몸통, 둥근 어깨, 긴 목
-const GLASS = [[0, .3], [.04, .35], [1.05, .35], [1.28, .29], [1.42, .17], [1.48, .145], [2.02, .14], [2.08, .152]];
+const GLASS = [[0, .29], [.025, .325], [.07, .337], [1, .337], [1.1, .328], [1.2, .302], [1.3, .262], [1.4, .218], [1.5, .182], [1.6, .16], [1.7, .15], [2, .143], [2.015, .158], [2.07, .158], [2.09, .148]];
 const BOTTLE = [[0, .36], [.05, .44], [.1, .45], [1.22, .45], [1.48, .36], [1.68, .2], [1.9, .18]];
 function lerpProfile(pts, y) {
   for (let i = 1; i < pts.length; i++) {
@@ -44,7 +44,7 @@ const SHAPES = {
   container: { round: false, h: .7, hx: .7, hz: .5 },
   pouch: { round: false, h: POUCH.h, hx: POUCH.hx, hz: POUCH.hz, pouch: true },
   // 세부 모양 (shape-kind.js가 고른다)
-  glass: { round: true, h: 2.08, R: (y) => lerpProfile(GLASS, y), capR: .165, labelBand: [.16, .44] },
+  glass: { round: true, h: 2.09, R: (y) => lerpProfile(GLASS, y), capR: .168, capDrop: .14, labelBand: [.14, .42] },
   ramen: { round: true, h: .95, R: (y) => .38 + .14 * (y / .95), capR: .5, labelBand: [.25, .7] },
   carton: { round: false, h: 1.5, hx: .38, hz: .38, roof: .42 },
   parcel: { round: false, h: 1.1, hx: .7, hz: .5 },
@@ -101,7 +101,7 @@ function bodyGeometry(shape, S, real) {
     case 'can': return lathe([[0, .06], [.26, .05], [.3, 0], [.37, .03], ...CAN.slice(2).map(([y, r]) => [r, y]), [.3, CAN_TOP], [0, CAN_TOP - .01]]);
     case 'cup': return lathe([[0, 0], [.4, 0], [.55, 1.4], [.535, 1.4], [.385, .02], [0, .02]]);
     case 'pouch': return pouchSurface({ real });
-    case 'glass': return lathe([[0, .03], [.28, .02], [.3, 0], ...GLASS.slice(1).map(([y, r]) => [r, y]), [.13, 2.08], [0, 2.07]]);
+    case 'glass': return lathe([[0, .05], [.24, .025], [.29, 0], ...GLASS.slice(1).map(([y, r]) => [r, y]), [.125, 2.09], [.122, 1.9]]);
     case 'ramen': return lathe([[0, 0], [.38, 0], [.52, .95], [.555, .955], [.555, .975], [.53, .98], [.505, .95], [.37, .03], [0, .03]]);
     case 'carton': return cartonGeometry(S);
     case 'parcel': return new RoundedBoxGeometry(S.hx * 2, S.h, S.hz * 2, 1, .012).translate(0, S.h / 2, 0);
@@ -140,7 +140,7 @@ function roleGeometry(role, shape, S, n, real) {
         const ang = Math.atan2(S.hz, S.roof);
         return capGeometry(.11, .14, real).translate(0, .07, 0).rotateX(ang).translate(0, h + S.roof * .45, S.hz * .55);
       }
-      if (S.round) return capGeometry(S.capR * (shape === 'bottle' ? 1 : 1.02), .22, real).translate(0, h + .11, 0);
+      if (S.round) return capGeometry(S.capR * (shape === 'bottle' ? 1 : 1.02), .22, real).translate(0, h + .11 - (S.capDrop ?? 0), 0);
       // 리필 파우치 주둥이는 위쪽 밀봉 띠 모서리를 뚫고 나온다
       return capGeometry(.13, .24, real).translate(S.hx * (S.pouch ? .5 : .45), (S.pouch ? h - .08 : h) + .12, 0);
     case 'lid':
@@ -248,18 +248,55 @@ function canPrint(color, text) {
 
 const binGeometry = () => lathe([[0, 0], [.24, 0], [.3, .5], [.275, .5], [.22, .03], [0, .03]]);
 
-// 봉지 인쇄(실사): 위아래 밀봉 띠는 진하게, 가운데 밝은 띠에 품목 이름
+// 봉지 인쇄(실사): 위아래 밀봉 띠에 톱니 압착 자국, 가운데 그림과 이름. 과자 봉지는 상표 없는 과자 그림
 function pouchPrint(color, text) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 512;
   const g = c.getContext('2d');
   const hex = (col) => `#${col.getHexString()}`;
-  g.fillStyle = hex(color); g.fillRect(0, 0, 512, 512);
+  const font = (px) => `bold ${px}px "NanumSquareNeo", "Apple SD Gothic Neo", sans-serif`;
+  const snack = /과자|스낵|칩/.test(text);
+  const base = snack ? new THREE.Color('#d8262f') : color;
+  const bg = g.createLinearGradient(0, 0, 512, 0);
+  bg.addColorStop(0, hex(base.clone().offsetHSL(0, 0, -.08))); bg.addColorStop(.5, hex(base.clone().offsetHSL(0, 0, .06))); bg.addColorStop(1, hex(base.clone().offsetHSL(0, 0, -.08)));
+  g.fillStyle = bg; g.fillRect(0, 0, 512, 512);
   const seal = 512 * POUCH.seal / POUCH.h;
-  g.fillStyle = hex(color.clone().offsetHSL(0, 0, -.12)); g.fillRect(0, 0, 512, seal); g.fillRect(0, 512 - seal, 512, seal);
-  g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(0, 200, 512, 120);
-  g.fillStyle = hex(color.clone().offsetHSL(0, 0, -.38));
-  g.font = 'bold 60px "NanumSquareNeo", "Apple SD Gothic Neo", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(text.slice(0, 7), 256, 262);
+  g.fillStyle = hex(base.clone().offsetHSL(0, 0, -.14)); g.fillRect(0, 0, 512, seal); g.fillRect(0, 512 - seal, 512, seal);
+  g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 2; // 압착 자국
+  for (let x = 6; x < 512; x += 9) for (const y0 of [6, 512 - seal + 6]) { g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y0 + seal - 12); g.stroke(); }
+  if (!snack) {
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(0, 200, 512, 120);
+    g.fillStyle = hex(color.clone().offsetHSL(0, 0, -.38));
+    g.font = font(60); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text.slice(0, 7), 256, 262);
+  } else {
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    // 위쪽 띠: 맛 표시
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(0, seal + 10); g.lineTo(512, seal + 10); g.lineTo(512, seal + 58); g.quadraticCurveTo(256, seal + 84, 0, seal + 58); g.fill();
+    g.fillStyle = '#8a1218'; g.font = font(30); g.fillText('바삭바삭 오리지널', 256, seal + 38);
+    // 이름: 흰 테두리 큰 글씨
+    g.font = font(96); g.lineJoin = 'round';
+    g.lineWidth = 16; g.strokeStyle = '#ffffff'; g.strokeText('과자', 256, 200);
+    g.fillStyle = '#ffd23f'; g.fillText('과자', 256, 200);
+    g.lineWidth = 3; g.strokeStyle = '#8a1218'; g.strokeText('과자', 256, 200);
+    // 과자 더미 그림
+    const chip = (x, y, rx, ry, rot) => {
+      g.save(); g.translate(x, y); g.rotate(rot);
+      const gr = g.createRadialGradient(-rx * .3, -ry * .3, 2, 0, 0, rx);
+      gr.addColorStop(0, '#ffe7a3'); gr.addColorStop(.7, '#f0b44a'); gr.addColorStop(1, '#c47a1c');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(160,80,10,.35)';
+      for (let k = 0; k < 4; k++) { g.beginPath(); g.arc((k - 1.5) * rx * .35, (k % 2 - .5) * ry * .5, 3, 0, Math.PI * 2); g.fill(); }
+      g.restore();
+    };
+    g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.ellipse(256, 345, 190, 70, 0, 0, Math.PI * 2); g.fill();
+    [[180, 340, 62, 36, -.4], [330, 335, 66, 38, .35], [255, 362, 70, 40, .05], [215, 305, 54, 32, .5], [300, 300, 56, 32, -.3], [150, 380, 48, 28, .2], [365, 378, 50, 28, -.2]]
+      .forEach((a) => chip(...a));
+    // 작은 글씨: 원재료 대신 일반 표기만
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.font = font(22);
+    g.fillText('봉지 과자 · 90g', 256, 512 - seal - 22);
+    g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(420, 140, 42, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#8a1218'; g.font = font(22); g.fillText('NEW', 420, 140);
+  }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 }
@@ -327,9 +364,9 @@ function realMaterial(part, role, item, crop, round, pouch = false, shape = '') 
     // 색 있는 유리(소주병 등)는 색을 살리고, 투명 페트는 맑게
     const tinted = color.getHSL({}).s > .3;
     return new THREE.MeshPhysicalMaterial({
-      color: color.clone().lerp(new THREE.Color('#ffffff'), tinted ? .1 : .5), transmission: tinted ? .75 : 1, roughness: .05,
-      thickness: .3, ior: 1.5, clearcoat: 1, side: THREE.DoubleSide,
-      attenuationColor: color, attenuationDistance: tinted ? .4 : Infinity,
+      color: color.clone().lerp(new THREE.Color('#ffffff'), tinted ? .3 : .5), transmission: tinted ? .92 : 1, roughness: tinted ? .02 : .05,
+      thickness: tinted ? .12 : .3, ior: 1.5, clearcoat: 1, side: THREE.DoubleSide, specularIntensity: 1,
+      attenuationColor: color, attenuationDistance: tinted ? 1.1 : Infinity,
     });
   }
   if (shape === 'can') { // 캔은 몸통도 윗면도 알루미늄 색. 몸통 인쇄는 따로 감는다
@@ -362,7 +399,7 @@ function fillMesh(kind, S, fill) {
   pts.push([0, inner]);
   // 액체 표면 = 세계 좌표의 수평면. 기울여도 표면은 수평이고, 높이(constant)만 바꾼다
   const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), top);
-  const m = new THREE.Mesh(lathe(pts), new THREE.MeshStandardMaterial({ color: FILL_LOOK[fill] ?? '#9fd0ee', roughness: .15, side: THREE.DoubleSide, clippingPlanes: [plane] }));
+  const m = new THREE.Mesh(lathe(pts), new THREE.MeshStandardMaterial({ color: FILL_LOOK[fill] ?? '#9fd0ee', roughness: .15, side: THREE.DoubleSide, clippingPlanes: [plane], transparent: fill === 'drink', opacity: fill === 'drink' ? .45 : 1, depthWrite: fill !== 'drink' }));
   m.userData = { plane, lvl };
   if (fill === 'ice') { // 얼음 조각
     for (let k = 0; k < 6; k++) {

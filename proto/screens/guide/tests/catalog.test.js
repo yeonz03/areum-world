@@ -8,7 +8,7 @@ const at = (name) => EXAMPLES.find((e) => e.item === name);
 test('분류 탭은 몸통 분류 기준, 물건이 없는 분류는 뺀다', () => {
   const tabs = tabsOf(EXAMPLES);
   assert.deepEqual(Object.fromEntries(tabs.map((t) => [t.category, t.items])), {
-    플라스틱: [0, 2, 4], 비닐류: [6, 7], 캔류: [1], 종이: [5, 9], 종이팩: [3], 유리병: [8],
+    플라스틱: [0, 2, 4], 비닐류: [6], 캔류: [1], 종이: [5, 8], 종이팩: [3], 유리병: [7],
   });
   const order = tabs.map((t) => TAB_ORDER.indexOf(t.category));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
@@ -16,7 +16,7 @@ test('분류 탭은 몸통 분류 기준, 물건이 없는 분류는 뺀다', ()
 
 test('물건이 속한 탭', () => {
   assert.equal(tabOf(EXAMPLES, 2), '플라스틱');
-  assert.equal(tabOf(EXAMPLES, 8), '유리병');
+  assert.equal(tabOf(EXAMPLES, 7), '유리병');
 });
 
 test('페트병: 비우기 → 라벨 뜯기 → 뚜껑은 닫아서 함께 → 몸통 찌그러뜨리기', () => {
