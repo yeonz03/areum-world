@@ -1,86 +1,124 @@
-// [G1] 품목별 입체 도감: 품목을 골라 3D를 돌려 보고 부품의 이름·재질·분류를 본다. 분리 연습은 G2(practice.html).
-// 직접 들어오면 촬영 없이 EXAMPLES를 둘러본다. 홈에서 판별 품목을 받아 여는 경로는 미구현(이 폴더의 README.md). 버리는 순서·주의점은 G3(disposal.html).
+// [G1] 입체 도감 (예전 G1 도감 + G2 분리 연습): 분류 탭 → 3D 선반 → 물건을 누르면 실제처럼 분해하는 모습을 차례로 보여 준다.
+// 순서 규칙은 catalog-logic.js, 3D와 동작은 scene-mesh.js, 품목은 examples.js. 언제·어디에 내놓나는 G3(disposal.html).
 import { createMeshViewer } from './scene-mesh.js';
 import { EXAMPLES } from './examples.js';
+import { tabsOf, tabOf, stepsOf, startIndex } from './catalog-logic.js';
 import { paintSprites, sayHTML, tagHTML } from './sprites.js';
+import { icoHTML } from './icons.js';
 import { openItem, itemUrl, openedNote } from './handoff.js';
 
 paintSprites();
-
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const badge = (cat) => tagHTML(cat, esc);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PAUSE_BETWEEN = 600; // 단계 사이 쉬는 시간
 
-const viewers = {};
-let style = localStorage.getItem('style3d') || 'real';
-let viewer = null;
-let current = null;
-let selectedId = null;
+const TABS = tabsOf(EXAMPLES);
+const canvas = document.createElement('canvas');
+canvas.className = 'viewer-canvas';
+canvas.setAttribute('aria-label', '3D 모델. 드래그하면 돌아가요.');
+const overlay = document.createElement('div');
+overlay.className = 'overlay';
+$('stage').append(canvas, overlay);
+const viewer = createMeshViewer(canvas, overlay);
 
-function getViewer(s) {
-  if (!viewers[s]) {
-    const canvas = document.createElement('canvas');
-    canvas.className = 'viewer-canvas';
-    const overlay = document.createElement('div');
-    overlay.className = 'overlay';
-    $('stage').append(canvas, overlay);
-    const v = createMeshViewer(canvas, overlay, s);
-    v.onSelect((id) => { selectedId = id; render(); });
-    viewers[s] = { v, canvas, overlay };
-  }
-  return viewers[s];
+let tab = null, index = null, steps = [], done = 0, playing = -1;
+let gen = 0, paused = false, resume = null; // gen: 다른 탭·물건으로 바뀌면 이전 재생을 버린다
+
+function url(q) {
+  const p = new URLSearchParams(q);
+  if (opened.fromHome) p.set('from', 'home');
+  history.replaceState(null, '', `?${p}`);
 }
 
-function useStyle(s) {
-  style = s;
-  localStorage.setItem('style3d', s);
-  document.querySelectorAll('[data-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === s)));
-  for (const [k, x] of Object.entries(viewers)) { x.canvas.hidden = x.overlay.hidden = k !== s; x.v.setActive(k === s); }
-  const x = getViewer(s);
-  x.canvas.hidden = x.overlay.hidden = false;
-  x.v.setActive(true);
-  viewer = x.v;
-  show(current);
+function renderTabs() {
+  $('tabs').innerHTML = TABS.map((t) => `<button class="chipbtn" type="button" role="tab" data-tab="${esc(t.category)}" aria-selected="${t.category === tab}" aria-pressed="${t.category === tab}">${esc(t.category)}</button>`).join('');
 }
 
-function show(ex) {
-  current = ex;
-  const i = EXAMPLES.indexOf(ex);
-  $('to-practice').href = `practice.html${itemUrl(i, { fromHome: opened.fromHome })}`;
-  history.replaceState(null, '', itemUrl(i, { fromHome: opened.fromHome }));
-  selectedId = null;
-  document.querySelectorAll('#chips button').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === ex.item)));
-  $('summary').textContent = ex.summary;
-  viewer.show({ recognized: true, tip: '', ...ex });
+function showTab(cat) {
+  gen++; wake();
+  tab = cat; index = null; steps = []; done = 0; playing = -1;
+  renderTabs();
+  const list = TABS.find((t) => t.category === cat).items;
+  viewer.showShelf(list.map((i) => ({ item: EXAMPLES[i], index: i })));
+  url({ tab: cat });
+  $('summary').textContent = `${cat}에 버리는 물건 ${list.length}가지`;
+  $('hint').textContent = '물건을 누르면 분해하는 모습을 보여 줘요';
+  $('playbar').hidden = $('stepbox').hidden = $('to-disposal').hidden = true;
+  $('info').innerHTML = `<p>${list.map((i) => esc(EXAMPLES[i].item)).join(' · ')}</p><p class="muted">드래그하면 돌려 볼 수 있어요.</p>`;
+}
+
+async function openThing(i, from = 0) {
+  const my = ++gen; wake();
+  index = i; tab = tabOf(EXAMPLES, i); paused = false;
+  const item = EXAMPLES[i];
+  steps = stepsOf(item); done = 0; playing = -1;
+  renderTabs();
+  url({ i: String(i) });
+  viewer.showItem(item);
+  $('summary').textContent = item.summary;
+  $('hint').textContent = '';
+  $('playbar').hidden = $('stepbox').hidden = $('to-disposal').hidden = false;
+  $('to-disposal').href = $('menu-disposal').href = `disposal.html${itemUrl(i, { fromHome: opened.fromHome })}`;
+  // 홈에서 고른 부품이 있으면 그 앞 단계는 바로 끝낸 상태로 둔다
+  for (; done < from; done++) await viewer.play(steps[done], { instant: true });
+  if (my !== gen) return;
   render();
+  run(my);
+}
+
+function wake() { if (resume) { const r = resume; resume = null; r(); } }
+
+async function run(my) {
+  while (done < steps.length) {
+    if (my !== gen) return;
+    if (paused) { await new Promise((r) => { resume = r; }); continue; }
+    playing = done; render();
+    await viewer.play(steps[done]);
+    if (my !== gen) return;
+    done++; playing = -1; render();
+    if (done < steps.length) await sleep(PAUSE_BETWEEN);
+  }
+}
+
+function stepCard(s) {
+  const tag = s.category ? tagHTML(s.category, esc) : '';
+  const keep = s.action === 'keep' ? '<p class="note">떼지 않고 그대로 두었다가 몸통과 함께 버려요.</p>' : '';
+  return `<p class="caption">${s.no} / ${steps.length}단계</p>
+    <h3>${esc(s.name)} ${tag}</h3>
+    ${s.quip && s.category ? sayHTML(s.category, s.quip, esc) : ''}
+    <dl>${s.material ? `<dt>재질</dt><dd>${esc(s.material)}</dd>` : ''}${s.category ? `<dt>분류</dt><dd>${esc(s.category)}</dd>` : ''}<dt>방법</dt><dd>${esc(s.howTo)}</dd></dl>${keep}`;
 }
 
 function render() {
-  $('parts').innerHTML = current.parts.map((p) => `
-    <li><button type="button" data-id="${esc(p.id)}" aria-pressed="${p.id === selectedId}" class="check ${viewer.isSeparated(p.id) ? 'gone' : ''}">
-      <span class="name">${esc(p.name)}</span>${badge(p.category)}
-    </button></li>`).join('');
-  const p = current.parts.find((x) => x.id === selectedId);
-  $('info').innerHTML = p
-    ? `<h3>${esc(p.name)} ${badge(p.category)}</h3>
-       ${p.quip ? sayHTML(p.category, p.quip, esc) : ''}
-       <dl><dt>재질</dt><dd>${esc(p.material)}</dd><dt>분류</dt><dd>${esc(p.category)}</dd><dt>버리는 법</dt><dd>${esc(p.howTo)}</dd></dl>
-       <a class="linkbtn" href="disposal.html${itemUrl(EXAMPLES.indexOf(current), { part: p.id, fromHome: opened.fromHome })}">버리는 순서·주의점 보기</a>`
-    : '<p>3D나 목록에서 부품을 눌러 보세요. 드래그하면 돌아가요.</p>';
+  const item = EXAMPLES[index];
+  $('stepchips').innerHTML = steps.map((s, i) => {
+    const st = i < done ? 'done' : i === playing || (playing < 0 && i === done) ? 'now' : '';
+    return `<li class="stepchip ${st}" ${st === 'now' ? 'aria-current="step"' : ''}>
+      <span class="st">${i + 1}</span>${st === 'done' ? icoHTML('check') : ''}<span class="nm">${esc(s.name)}</span>
+    </li>`;
+  }).join(`<li class="arrow" aria-hidden="true">${icoHTML('next')}</li>`);
+  const finished = done >= steps.length;
+  $('pause').hidden = finished;
+  $('pause').textContent = paused ? '이어서' : '멈춤';
+  $('pause').setAttribute('aria-pressed', String(paused));
+  $('info').innerHTML = finished
+    ? `<h3>${esc(item.item)} 분해 끝!</h3><p>${esc(item.summary)}</p><p class="muted">부품마다 맞는 수거함에 들어갔어요.</p>`
+    : stepCard(steps[playing >= 0 ? playing : done]);
+  paintSprites($('info'));
 }
 
-$('chips').innerHTML = EXAMPLES.map((e, i) => `<button class="chipbtn" type="button" data-i="${i}">${esc(e.item)}</button>`).join('');
-$('chips').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) show(EXAMPLES[b.dataset.i]); });
-document.querySelector('.style-switch').addEventListener('click', (e) => { const b = e.target.closest('[data-style]'); if (b) useStyle(b.dataset.style); });
-$('parts').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-id]');
-  if (b && !viewer.isSeparated(b.dataset.id)) viewer.select(b.dataset.id === selectedId ? null : b.dataset.id);
-});
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
+viewer.onPick((i) => openThing(i));
+$('pause').addEventListener('click', () => { paused = !paused; if (!paused) wake(); render(); });
+$('again').addEventListener('click', () => openThing(index));
+$('back').addEventListener('click', () => showTab(tab));
 
-// 홈에서 들어오면 판별한 품목(과 부품)부터, 직접 들어오면 첫 품목부터 (G1)
-const opened = openItem(new URLSearchParams(location.search), EXAMPLES);
-current = EXAMPLES[opened.index];
-$('opened').innerHTML = openedNote(opened, current.item, esc);
+// 홈에서 들어오면 판별한 품목(과 부품)부터, ?tab=분류면 그 선반, 직접 들어오면 첫 분류 선반
+const params = new URLSearchParams(location.search);
+const opened = openItem(params, EXAMPLES);
+const named = params.has('item') || params.has('i');
+$('opened').innerHTML = named ? openedNote(opened, EXAMPLES[opened.index].item, esc) : '';
 $('opened').hidden = !$('opened').innerHTML;
-useStyle(['real', 'toon'].includes(style) ? style : 'real'); // 예전에 고른 '도트'는 실사로
-if (opened.part && current.parts.some((p) => p.id === opened.part)) viewer.select(opened.part);
+if (named && !opened.missing) openThing(opened.index, startIndex(stepsOf(EXAMPLES[opened.index]), opened.part));
+else showTab(TABS.some((t) => t.category === params.get('tab')) ? params.get('tab') : TABS[0].category);
