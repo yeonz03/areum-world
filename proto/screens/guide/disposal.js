@@ -1,4 +1,4 @@
-// [G3] 수거통과 배출 방법: 품목이나 부품을 골라 버릴 곳(수거통)을 먼저 보고, 분리 순서와 주의점을 본다.
+// [G3] 수거통과 배출 방법: 품목이나 부품을 골라 버릴 곳(수거통)과 언제 내놓는지, 주의점을 본다. 분해 순서는 G1 입체 도감에서 본다.
 // 규칙은 bin-guide.js, 품목은 examples.js. ?i=품목번호&part=부품id 로 바로 열 수 있다.
 import { EXAMPLES } from './examples.js';
 import { binGuide } from './bin-guide.js';
@@ -72,18 +72,7 @@ function render() {
     ? `<span>${esc(regionName(where))} 기준${where.region.sample ? ' <span class="demo-tag">시연용 예시</span>' : ''}</span><a class="linkbtn" href="rules.html">지역 규칙 보기</a>`
     : '<span>우리 동네를 고르면 언제 내놓을 수 있는지도 알려 줘요.</span><a class="linkbtn" href="rules.html">지역 고르기</a>';
 
-  // 2) 분리 순서 (몸통은 마지막)
-  $('steps').innerHTML = g.steps.map((s, i) => `
-    <li>
-      <span class="no" aria-hidden="true">${s.no}</span>
-      <div>
-        <p class="step-h">${esc(s.name)} ${tagHTML(s.category, esc)}</p>
-        <p>${esc(s.howTo)}</p>
-        ${!partId && i === g.steps.length - 1 && g.steps.length > 1 ? '<p class="note">몸통은 다른 부품을 다 뗀 뒤 마지막에 버려요.</p>' : ''}
-      </div>
-    </li>`).join('');
-
-  // 3) 주의점: 분류마다, 그 통 친구가 한마디
+  // 2) 주의점: 분류마다, 그 통 친구가 한마디
   $('cautions').innerHTML = g.cautions.map((c) => `
     <div class="caution">
       ${tagHTML(c.category, esc)}
@@ -91,7 +80,6 @@ function render() {
     </div>`).join('')
     + (partId && g.part.quip ? sayHTML(g.part.category, g.part.quip, esc) : '');
 
-  $('to-practice').href = `practice.html${itemUrl(index, { fromHome: opened.fromHome })}`;
   $('to-book').href = `catalog.html${itemUrl(index, { fromHome: opened.fromHome })}`;
 }
 

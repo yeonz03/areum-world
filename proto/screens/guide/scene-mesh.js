@@ -1,11 +1,11 @@
-// 실사(real) / 툰(toon) 스타일 3D. 인터페이스:
-// show, select, separate, reset, onSelect, setActive, isSeparated, isLanded, snapshot
+// 실사 3D (G1 입체 도감). 인터페이스:
+// showShelf, showItem, play, onPick, setActive, snapshot
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAT_KEY, BIN_BODY, tagColors } from './sprites.js';
 import { shapeKind } from './shape-kind.js';
 
@@ -340,78 +340,162 @@ function realMaterial(part, role, item, crop, round, pouch = false, shape = '') 
   return new THREE.MeshPhysicalMaterial({ color, roughness: .4, clearcoat: .4, side: THREE.DoubleSide });
 }
 
-const toonSteps = (() => {
-  const t = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THREE.RedFormat);
-  t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
-  return t;
-})();
-const OUTLINE = 0x2b2b3a; // 디자인 가이드 잉크색
-const PICK = 0x3cbc6c;    // 선택: 가이드 초록
-// 반전 껍질 외곽선. 모서리에서 갈라지지 않도록 위치가 같은 점을 합쳐 부드러운 법선 방향으로 부풀린다
-function withOutline(mesh, w = .03) {
-  let g = mesh.geometry.clone();
-  for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k);
-  g = mergeVertices(g, 1e-4);
-  g.computeVertexNormals();
-  const p = g.attributes.position, nrm = g.attributes.normal;
-  for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + nrm.getX(i) * w, p.getY(i) + nrm.getY(i) * w, p.getZ(i) + nrm.getZ(i) * w);
-  const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: OUTLINE, side: THREE.BackSide, transparent: true }));
-  o.userData.outline = true;
-  mesh.add(o);
-  return o;
+// ---------- 분해 동작 ----------
+const ease = (t) => t * t * (3 - 2 * t);
+const clamp01 = (t) => Math.min(1, Math.max(0, t));
+const seg = (t, a, b) => clamp01((t - a) / (b - a)); // 전체 진행 t에서 [a,b] 구간 진행
+// 내용물(투명한 병·컵만 보인다). 투과 재질 너머로 보이도록 불투명 재질을 쓴다
+const FILL_LOOK = { water: '#6fb8e8', drink: '#dcebf0', ice: '#6b4126', milk: '#fbfbf7', soup: '#c8501e' };
+const FILL_LEVEL = { bottle: .72, glass: .62, cup: .8 };
+// 비울 때 떨어지는 방울 색
+const DROP_LOOK = { water: '#7cc0ea', drink: '#cfe3ea', ice: '#6b4126', milk: '#ffffff', soup: '#c8501e' };
+
+function fillMesh(kind, S, fill) {
+  const lvl = FILL_LEVEL[kind];
+  if (!lvl || !fill) return null;
+  const top = S.h * lvl, pts = [[0, .04]];
+  for (let y = .04; y <= top + 1e-6; y += .02) pts.push([S.R(Math.min(y, S.h)) * .9, y]);
+  pts.push([0, top]);
+  const m = new THREE.Mesh(lathe(pts), new THREE.MeshStandardMaterial({ color: FILL_LOOK[fill] ?? '#9fd0ee', roughness: .15, side: THREE.DoubleSide }));
+  if (fill === 'ice') { // 얼음 조각
+    for (let k = 0; k < 6; k++) {
+      const cube = new THREE.Mesh(new RoundedBoxGeometry(.16, .16, .16, 2, .03), new THREE.MeshPhysicalMaterial({ color: '#eef8fc', roughness: .1, clearcoat: 1 }));
+      const a = k * 2.1, r = .18 + (k % 2) * .1;
+      cube.position.set(Math.cos(a) * r, top - .1 - (k % 3) * .2, Math.sin(a) * r);
+      cube.rotation.set(a, a * .7, 0);
+      m.add(cube);
+    }
+  }
+  return m;
 }
-function toonMaterial(part) {
-  const color = new THREE.Color(part.color ?? CATEGORY_COLORS[part.category] ?? '#9aa5b1');
-  // 아주 밝거나 투명한 색은 툰에서 밋밋하므로 살짝 채도를 올린다
-  const hsl = color.getHSL({}); if (hsl.l > .85) color.setHSL(hsl.h, Math.max(hsl.s, .5), .8);
-  return new THREE.MeshToonMaterial({ color, gradientMap: toonSteps, side: THREE.DoubleSide, transparent: true });
+
+// 라벨 말림: 떼는 끝(front)이 지나간 곳은 반지름 rr의 롤로 감긴다. 감길수록 롤이 조금씩 굵어진다
+function curl(d, rr0) {
+  const ang = d / rr0, rr = rr0 * (1 + .22 * ang / (2 * Math.PI));
+  return { back: rr * Math.sin(ang), lift: rr * (1 - Math.cos(ang)) };
+}
+function peelPrep(mesh, role, S) {
+  const g = mesh.geometry, pos = g.attributes.position, orig = Float32Array.from(pos.array);
+  const round = S.round && (role === 'label' || role === 'sleeve');
+  if (round) return { g, pos, orig, round, th0: Math.PI + FACE_TURN, uv: g.attributes.uv };
+  // 평평한 부품: 라벨·스티커는 x 방향으로 앞(z)으로 들리고, 은박 뚜껑은 손잡이(+z) 쪽부터 위(y)로 들린다
+  const lid = role === 'lid';
+  const al = lid ? 2 : 0, nr = lid ? 1 : 2, dir = lid ? -1 : 1;
+  let min = Infinity, max = -Infinity;
+  for (let i = al; i < orig.length; i += 3) { min = Math.min(min, orig[i]); max = Math.max(max, orig[i]); }
+  return { g, pos, orig, round, al, nr, dir, min, max };
+}
+function peelAt(P, p) {
+  const { pos, orig } = P, a = pos.array, rr0 = .045;
+  if (P.round) {
+    for (let i = 0; i < orig.length; i += 3) {
+      const x = orig[i], z = orig[i + 2], R = Math.hypot(x, z) || 1e-6;
+      const L = 2 * Math.PI * R, f = p * (L + 1.2);
+      const s = P.uv.getX(i / 3) * L; // 이음새 양끝 점이 섞이지 않게 둘레 위치는 uv로 읽는다
+      if (s >= f) { a[i] = x; a[i + 2] = z; continue; }
+      const c = curl(f - s, rr0), th = P.th0 + (f - c.back) / R, R2 = R + c.lift;
+      a[i] = R2 * Math.sin(th); a[i + 2] = R2 * Math.cos(th);
+    }
+  } else {
+    const L = P.max - P.min, f = p * (L + .8);
+    for (let i = 0; i < orig.length; i += 3) {
+      for (let k = 0; k < 3; k++) a[i + k] = orig[i + k];
+      const v = orig[i + P.al], s = P.dir > 0 ? v - P.min : P.max - v;
+      if (s >= f) continue;
+      const c = curl(f - s, rr0), along = f - c.back;
+      a[i + P.al] = P.dir > 0 ? P.min + along : P.max - along;
+      a[i + P.nr] = orig[i + P.nr] + c.lift;
+    }
+  }
+  pos.needsUpdate = true;
+  P.g.computeVertexNormals();
+  P.g.computeBoundingSphere();
+}
+
+// 몸통 찌그러뜨리기: 둘레를 따라 주름이 지며 안으로 꺼진다
+function crushAt(P, e) {
+  const { pos, orig } = P, a = pos.array;
+  for (let i = 0; i < orig.length; i += 3) {
+    const x = orig[i], y = orig[i + 1], z = orig[i + 2], phi = Math.atan2(x, z);
+    const k = 1 - e * (.1 + .12 * (.5 + .5 * Math.sin(7 * phi + 9 * y)));
+    a[i] = x * k; a[i + 2] = z * k;
+  }
+  pos.needsUpdate = true;
+  P.g.computeVertexNormals();
 }
 
 // ---------- 보기 ----------
-export function createMeshViewer(canvas, overlay, style) {
-  const real = style === 'real';
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+// show 대신: showShelf(물건들) 선반 / showItem(물건) 한 물건과 수거함 / play(단계) 분해 동작 하나
+export function createMeshViewer(canvas, overlay) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-
-  if (real) {
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
-    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-    sun.position.set(2, 5, 3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
-    scene.add(sun);
-  } else {
-    scene.add(new THREE.AmbientLight(0xffffff, .9));
-    const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(3, 4, 4); scene.add(d);
-  }
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+  sun.position.set(2, 5, 3); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 });
+  scene.add(sun);
 
   const css = new CSS2DRenderer({ element: overlay });
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.enablePan = false;
   controls.minDistance = 2;
-  controls.maxDistance = 12;
+  controls.maxDistance = 14;
 
-  let world = null; // { group, parts: Map<id,{pivot, mesh, home, top, category, quip}>, bins: Map<cat,{group,center}>, frame }
-  let selectedId = null;
-  let bubble = null;
-  const flights = [];
-  const separated = new Set(), landed = new Set();
-  let selectCb = () => {};
-  let bubbles = true; // 분리 연습에서는 정답이 보이지 않게 끈다
-  let binCb = null; // 분리 연습: 수거함을 누르면 그 분류를 알린다
-  const shakes = [];
+  let world = null; // { group, items: [{ root, parts, kind, S, fill, item }], bins: Map<cat,{group,center}>, frame, shelf }
+  let pickCb = () => {};
+  let tweens = [];
+  let drops = [];
+
+  // 시간에 따라 fn(0..1)을 부른다. instant면 바로 끝 상태로
+  function tween(ctx, ms, fn) {
+    if (ctx.world !== world) return Promise.resolve(); // 다른 물건으로 바뀐 뒤 남은 동작은 버린다
+    if (ctx.instant) { fn(1); return Promise.resolve(); }
+    return new Promise((resolve) => tweens.push({ start: performance.now(), ms, fn, resolve }));
+  }
+  function stepTweens(now) {
+    const live = tweens; tweens = [];
+    for (const t of live) {
+      const k = clamp01((now - t.start) / t.ms);
+      t.fn(k);
+      if (k < 1) tweens.push(t); else t.resolve();
+    }
+  }
+  const dropGeo = new THREE.SphereGeometry(.035, 10, 8);
+  const iceGeo = new RoundedBoxGeometry(.1, .1, .1, 2, .02);
+  function spawnDrop(at, fill) {
+    const ice = fill === 'ice' && Math.random() < .35;
+    const m = new THREE.Mesh(ice ? iceGeo : dropGeo, new THREE.MeshStandardMaterial({ color: ice ? '#eef8fc' : DROP_LOOK[fill] ?? '#7cc0ea', roughness: .1, transparent: true }));
+    m.position.copy(at);
+    world.group.add(m);
+    drops.push({ m, v: new THREE.Vector3(-.6 - Math.random() * .5, -.2, (Math.random() - .5) * .4), born: performance.now() });
+  }
+  let last = performance.now();
+  function stepDrops(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    drops = drops.filter((d) => {
+      d.v.y -= 9 * dt;
+      d.m.position.addScaledVector(d.v, dt);
+      const age = (now - d.born) / 1000;
+      d.m.material.opacity = 1 - clamp01((age - .6) / .4);
+      if (d.m.position.y < .02 || age > 1) { d.m.removeFromParent(); d.m.material.dispose(); return false; }
+      return true;
+    });
+  }
 
   function disposeWorld() {
+    for (const t of tweens) t.resolve();
+    tweens = []; drops = [];
     if (!world) return;
     scene.remove(world.group);
     world.group.traverse((o) => {
-      o.geometry?.dispose();
+      if (o.geometry && o.geometry !== dropGeo && o.geometry !== iceGeo) o.geometry.dispose();
       if (o.material) { o.material.map?.dispose(); o.material.dispose(); }
       if (o.isCSS2DObject) o.element.remove();
     });
@@ -421,12 +505,8 @@ export function createMeshViewer(canvas, overlay, style) {
   function makeBin(category, x, z) {
     const g = new THREE.Group();
     const color = new THREE.Color(CATEGORY_COLORS[category]);
-    const mesh = new THREE.Mesh(binGeometry(), real
-      ? new THREE.MeshStandardMaterial({ color, roughness: .55, side: THREE.DoubleSide })
-      : new THREE.MeshToonMaterial({ color, gradientMap: toonSteps, side: THREE.DoubleSide }));
-    mesh.castShadow = mesh.receiveShadow = real;
-    if (!real) withOutline(mesh, .026);
-    mesh.userData.binCat = category;
+    const mesh = new THREE.Mesh(binGeometry(), new THREE.MeshStandardMaterial({ color, roughness: .55, side: THREE.DoubleSide }));
+    mesh.castShadow = mesh.receiveShadow = true;
     g.add(mesh);
     const tag = document.createElement('div');
     tag.className = 'bin-tag'; const tc = tagColors(category); tag.style.background = tc.bg; tag.style.color = tc.fg; tag.textContent = category;
@@ -435,9 +515,235 @@ export function createMeshViewer(canvas, overlay, style) {
     return { group: g, mesh, center: new THREE.Vector3(x, .3, z) };
   }
 
+  // 물건 하나의 3D 모형 (부품마다 피벗을 두어 따로 움직인다)
+  function buildItem(item) {
+    const kind = shapeKind(item);
+    const S = SHAPES[kind];
+    const root = new THREE.Group();
+    const parts = new Map();
+    const seen = {}; let hasBody = false;
+    for (const part of item.parts) {
+      let role = part.role;
+      if (role === 'body' && hasBody) role = 'other';
+      if (role === 'body') hasBody = true;
+      const n = seen[role] = (seen[role] ?? -1) + 1;
+      const geo = role === 'body' ? bodyGeometry(kind, S, true)
+        : kind === 'parcel' && /테이프/.test(part.name) ? tapeGeometry(S)
+        : roleGeometry(role, kind, S, n, true);
+      geo.computeBoundingBox();
+      const home = geo.boundingBox.getCenter(new THREE.Vector3());
+      const crop = cropCanvas(item.photo, part.box);
+      const mesh = new THREE.Mesh(geo, realMaterial(part, role, item.item, crop, S.round, !!S.pouch, kind));
+      mesh.castShadow = true;
+      mesh.position.copy(home).negate(); // 피벗(부품 중심) 기준
+      if (role === 'body' && kind === 'can') { // 알루미늄 몸통 위에 인쇄 띠
+        const sleeve = new THREE.Mesh(
+          new THREE.CylinderGeometry(.4 * 1.004, .4 * 1.004, 1.14, 96, 1, true, Math.PI + FACE_TURN),
+          new THREE.MeshPhysicalMaterial({ map: crop ? wrapTexture(crop) : canPrint(new THREE.Color(part.color ?? '#d62828'), item.item), metalness: .5, roughness: .3, clearcoat: .8 }));
+        sleeve.position.set(0, .72, 0);
+        mesh.add(sleeve);
+      }
+      if (role === 'body' && kind === 'parcel') { // 윗면 날개 이음새
+        const seam = new THREE.Mesh(new THREE.PlaneGeometry(S.hx * 2, .012), new THREE.MeshBasicMaterial({ color: 0x6b4a2b }));
+        seam.rotation.x = -Math.PI / 2; seam.position.set(0, S.h + .002, 0);
+        mesh.add(seam);
+      }
+      if (!crop && role === 'body' && kind === 'carton') { // 앞면 인쇄
+        const accent = item.parts.find((p) => p.role === 'cap')?.color ?? '#1565c0';
+        const front = new THREE.Mesh(new THREE.PlaneGeometry(S.hx * 2 * .98, S.h * .96), new THREE.MeshStandardMaterial({ map: cartonPrint(accent, item.item), roughness: .8 }));
+        front.position.set(0, S.h / 2, S.hz + .003);
+        mesh.add(front);
+      }
+      if (crop && role === 'body' && !S.round && !S.pouch) {
+        const decal = new THREE.Mesh(new THREE.PlaneGeometry(S.hx * 2 * .96, S.h * .94), new THREE.MeshStandardMaterial({ map: toTexture(crop), roughness: .5 }));
+        decal.position.set(0, S.h / 2, S.hz + .004);
+        mesh.add(decal);
+      }
+      let fill = null;
+      if (role === 'body') { fill = fillMesh(kind, S, item.fill); if (fill) mesh.add(fill); }
+      const pivot = new THREE.Group();
+      pivot.position.copy(home);
+      pivot.add(mesh);
+      root.add(pivot);
+      parts.set(part.id, { pivot, mesh, home, role, category: part.category, fill, gone: false });
+    }
+    if (!hasBody) { // 몸통 정보가 없으면 회색 기준 몸통
+      root.add(new THREE.Mesh(bodyGeometry(kind, S, false), new THREE.MeshStandardMaterial({ color: 0xcfd6dc, transparent: true, opacity: .35 })));
+    }
+    return { root, parts, kind, S, item, body: [...parts.values()].find((p) => p.role === 'body') ?? null };
+  }
+
+  function addGround(group, size = 14) {
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShadowMaterial({ opacity: .18 }));
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.userData.ground = true;
+    group.add(ground);
+  }
+  function finish(group, extra, room = null) {
+    scene.add(group);
+    const frame = new THREE.Box3();
+    for (const o of group.children) if (!o.userData.ground) frame.expandByObject(o);
+    if (room) frame.union(room); // 비우려고 기울일 자리까지 화면에 담는다
+    world = { group, frame: frame.expandByScalar(.1), ...extra };
+    fit();
+  }
+
+  // 선반: 탭에 속한 물건을 나란히 놓는다. 누르면 onPick(번호)
+  function showShelf(items) {
+    disposeWorld();
+    const group = new THREE.Group();
+    const built = items.map(({ item, index }) => {
+      const b = buildItem(item);
+      b.root.traverse((o) => { o.userData.pick = index; });
+      const tag = document.createElement('div');
+      tag.className = 'shelf-tag'; tag.textContent = item.item;
+      const label = new CSS2DObject(tag); label.position.set(0, -.18, b.S.ext + .1); b.root.add(label);
+      return b;
+    });
+    const gap = .55;
+    const widths = built.map((b) => b.S.ext * 2);
+    let x = -(widths.reduce((s, w) => s + w, 0) + gap * (built.length - 1)) / 2;
+    built.forEach((b, k) => { b.root.position.x = x + widths[k] / 2; x += widths[k] + gap; group.add(b.root); });
+    addGround(group, 20);
+    finish(group, { items: built, bins: new Map(), shelf: true });
+  }
+
+  // 물건 하나 + 부품이 들어갈 수거함 (함께 버리는 부품은 몸통 통으로 간다)
+  function showItem(item) {
+    disposeWorld();
+    const group = new THREE.Group();
+    const b = buildItem(item);
+    group.add(b.root);
+    const bins = new Map();
+    const body = item.parts.find((p) => p.role === 'body');
+    const cats = [...new Set([body?.category, ...item.parts.filter((p) => p.action !== 'keep').map((p) => p.category)].filter(Boolean))];
+    const line = cats.length > 2;
+    cats.forEach((cat, i) => {
+      const bin = line
+        ? makeBin(cat, (i - (cats.length - 1) / 2) * .95, b.S.ext + .8)
+        : makeBin(cat, b.S.ext + .85 + i * .85, 0);
+      bins.set(cat, bin); group.add(bin.group);
+    });
+    addGround(group);
+    const room = item.fill ? new THREE.Box3(new THREE.Vector3(-b.S.h * .75, 0, -.3), new THREE.Vector3(0, b.S.h * .8, .3)) : null;
+    finish(group, { items: [b], bins, shelf: false }, room);
+  }
+
+  // ----- 동작 -----
+  const tmp = new THREE.Vector3();
+  function fly(ctx, p) {
+    const bin = world.bins.get(p.category);
+    if (!bin) { p.pivot.visible = false; p.gone = true; return Promise.resolve(); }
+    const from = p.pivot.position.clone(), s0 = p.pivot.scale.clone(), r0 = p.pivot.rotation.y;
+    return tween(ctx, 900, (t) => {
+      const e = ease(t);
+      tmp.copy(from).lerp(bin.center, e); tmp.y += Math.sin(Math.PI * e) * .9;
+      p.pivot.position.copy(tmp);
+      p.pivot.scale.copy(s0).multiplyScalar(Math.max(.001, 1 - .8 * e));
+      p.pivot.rotation.y = r0 + e * Math.PI * 2;
+      if (t >= 1) { p.pivot.visible = false; p.gone = true; }
+    }).then(() => tween(ctx, 500, (t) => { // 통이 받으며 출렁
+      bin.group.scale.setScalar(1 + Math.sin(t * Math.PI * 3) * (1 - t) * .18);
+    }));
+  }
+
+  function mouthOf(b) {
+    const { S, kind, parts } = b;
+    const cap = [...parts.values()].find((p) => p.role === 'cap');
+    if (cap) return cap.home.clone();
+    if (kind === 'can') return new THREE.Vector3(0, S.h, .13);
+    return new THREE.Vector3(0, S.h, 0);
+  }
+
+  async function empty(ctx, b) {
+    const { root, S } = b;
+    const caps = [...b.parts.values()].filter((p) => p.role === 'cap' && !p.gone); // 닫아서 버릴 뚜껑은 잠깐 열었다 닫는다
+    const fill = b.body?.fill;
+    // 몸통 가운데를 축으로 기울인다 (바닥을 뚫지 않게)
+    const ang = 1.95, hc = S.h / 2;
+    const tilt = (a, up) => { root.rotation.z = a; root.position.set(hc * Math.sin(a), hc - hc * Math.cos(a) + up, 0); };
+    await tween(ctx, 400, (t) => { for (const c of caps) { c.pivot.position.y = c.home.y + .35 * ease(t); c.pivot.rotation.y = 3 * ease(t); } });
+    await tween(ctx, 700, (t) => { const e = ease(t); tilt(ang * e, .15 * e); });
+    const mouth = mouthOf(b);
+    let lastDrop = 0;
+    await tween(ctx, 1300, (t) => {
+      if (fill) fill.scale.y = Math.max(.001, 1 - t);
+      const now = performance.now();
+      if (!ctx.instant && t < .85 && now - lastDrop > 35) {
+        lastDrop = now;
+        root.updateMatrixWorld(true);
+        spawnDrop(root.localToWorld(tmp.copy(mouth)), b.item.fill);
+      }
+    });
+    if (fill) fill.visible = false;
+    await tween(ctx, 600, (t) => { const e = ease(t); tilt(ang * (1 - e), .15 * (1 - e)); });
+    await tween(ctx, 350, (t) => { for (const c of caps) { c.pivot.position.y = c.home.y + .35 * (1 - ease(t)); c.pivot.rotation.y = 3 * (1 - ease(t)); } });
+  }
+
+  function moveBy(ctx, p, ms, dy, spin = 0, dx = 0) {
+    const y0 = p.pivot.position.y, x0 = p.pivot.position.x, r0 = p.pivot.rotation.y;
+    return tween(ctx, ms, (t) => { const e = ease(t); p.pivot.position.y = y0 + dy * e; p.pivot.position.x = x0 + dx * e; p.pivot.rotation.y = r0 + spin * e; });
+  }
+
+  async function peel(ctx, b, p) {
+    const P = peelPrep(p.mesh, p.role, b.S);
+    await tween(ctx, 1500, (t) => peelAt(P, ease(t)));
+    // 다 뜯긴 라벨은 돌돌 말린 채 몸통에서 떨어져 나간다
+    await moveBy(ctx, p, 300, .25, .6, p.role === 'lid' ? 0 : .2);
+  }
+
+  async function crush(ctx, b, p) {
+    // 몸통과 인쇄 띠(캔)를 같이 찌그러뜨린다. 내용물은 이미 비웠다
+    const Ps = [];
+    p.mesh.traverse((o) => { if (o.isMesh && o !== p.fill) Ps.push({ g: o.geometry, pos: o.geometry.attributes.position, orig: Float32Array.from(o.geometry.attributes.position.array), o }); });
+    const hy = p.home.y;
+    await tween(ctx, 900, (t) => {
+      const e = ease(t);
+      if (b.S.round) for (const P of Ps) crushAt(P, e);
+      p.pivot.scale.y = 1 - .55 * e;
+      p.pivot.position.y = hy * (1 - .55 * e);
+    });
+  }
+
+  async function flatten(ctx, b, p) {
+    const hy = p.home.y;
+    await tween(ctx, 700, (t) => { const e = ease(t); p.pivot.scale.z = 1 - .9 * e; p.pivot.scale.x = 1 + .3 * e; });
+    await tween(ctx, 600, (t) => {
+      const e = ease(t);
+      p.pivot.rotation.x = -Math.PI / 2 * e;
+      p.pivot.position.y = hy + (.08 - hy) * e;
+    });
+  }
+
+  async function keep(ctx, b, p) {
+    // 떼지 않고 몸통에 붙여 둔다: 살짝 통통 튀어 알려 주고, 몸통과 함께 움직이게 붙인다
+    await tween(ctx, 800, (t) => p.pivot.scale.setScalar(1 + Math.sin(t * Math.PI * 2) * .12 * (1 - t * .5)));
+    p.pivot.scale.setScalar(1);
+    if (b.body) b.body.pivot.attach(p.pivot);
+  }
+
+  async function play(step, { instant = false } = {}) {
+    if (!world || world.shelf) return;
+    const ctx = { instant, world };
+    const b = world.items[0];
+    if (step.action === 'empty') return empty(ctx, b);
+    const p = b.parts.get(step.partId);
+    if (!p || p.gone) return;
+    switch (step.action) {
+      case 'keep': return keep(ctx, b, p);
+      case 'unscrew': await moveBy(ctx, p, 1100, .4, Math.PI * 4); break;
+      case 'pull': await moveBy(ctx, p, 800, p.role === 'sleeve' ? b.S.h * .9 : p.role === 'straw' ? 1.1 : .5); break;
+      case 'strip': await moveBy(ctx, p, 700, .45, .3); break;
+      case 'peel': await peel(ctx, b, p); break;
+      case 'crush': await crush(ctx, b, p); break;
+      case 'flatten': await flatten(ctx, b, p); break;
+      default: break;
+    }
+    await fly(ctx, p);
+  }
+
   function fit() {
     if (!world) return;
-    const b = world.frame, size = b.getSize(new THREE.Vector3()), center = b.getCenter(new THREE.Vector3());
+    const bx = world.frame, size = bx.getSize(new THREE.Vector3()), center = bx.getCenter(new THREE.Vector3());
     const vfov = THREE.MathUtils.degToRad(camera.fov), hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
     const dist = Math.max(size.y / 2 / Math.tan(vfov / 2), Math.max(size.x, size.z) / 2 / Math.tan(hfov / 2)) * 1.12 + size.z * .3;
     camera.position.copy(center).addScaledVector(new THREE.Vector3(.35, .45, 1).normalize(), dist);
@@ -445,191 +751,7 @@ export function createMeshViewer(canvas, overlay, style) {
     controls.update();
   }
 
-  function setDim(obj, opacity) {
-    obj.traverse((o) => {
-      if (!o.material || o.isCSS2DObject) return;
-      o.material.transparent = true;
-      o.material.opacity = o.userData.outline ? Math.min(1, opacity * 1.2) : opacity;
-      o.material.depthWrite = opacity === 1;
-    });
-  }
-  function applySelection() {
-    if (!world) return;
-    for (const [id, p] of world.parts) {
-      const on = selectedId === null || id === selectedId;
-      setDim(p.pivot, on ? 1 : .22);
-      const picked = id === selectedId;
-      p.outline.material.color.set(picked ? PICK : OUTLINE);
-      p.outline.visible = !real || picked;
-    }
-    // 툰: 선택한 부품을 받는 수거함(쓰레기통 친구) 위에 그 친구의 말풍선
-    if (bubble) { bubble.removeFromParent(); bubble.element.remove(); bubble = null; }
-    const sel = world.parts.get(selectedId);
-    const bin = sel && world.bins.get(sel.category);
-    if (!real && bubbles && sel?.quip && bin) {
-      const el = document.createElement('div');
-      el.className = 'bubble-anchor';
-      const say = document.createElement('div');
-      say.className = 'bubble-3d'; say.textContent = sel.quip;
-      el.append(say);
-      bubble = new CSS2DObject(el);
-      bubble.position.set(0, 1.0, 0);
-      bin.group.add(bubble);
-    }
-  }
-
-  // opts.bins: 보여 줄 수거함 분류 (분리 연습에서 정답 말고 다른 통도 함께 둔다)
-  function show(analysis, opts = {}) {
-    bubbles = opts.bubbles ?? true;
-    disposeWorld();
-    flights.length = 0; separated.clear(); landed.clear(); selectedId = null; bubble = null;
-    const kind = shapeKind(analysis);
-    const S = SHAPES[kind];
-    const group = new THREE.Group();
-    const parts = new Map();
-    const seen = {}; let hasBody = false;
-
-    for (const part of analysis.parts) {
-      let role = part.role;
-      if (role === 'body' && hasBody) role = 'other';
-      if (role === 'body') hasBody = true;
-      const n = seen[role] = (seen[role] ?? -1) + 1;
-      const geo = role === 'body' ? bodyGeometry(kind, S, real)
-        : kind === 'parcel' && /테이프/.test(part.name) ? tapeGeometry(S)
-        : roleGeometry(role, kind, S, n, real);
-      geo.computeBoundingBox();
-      const home = geo.boundingBox.getCenter(new THREE.Vector3());
-      const top = geo.boundingBox.max.y;
-      const crop = real ? cropCanvas(analysis.photo, part.box) : null;
-      const mesh = new THREE.Mesh(geo, real ? realMaterial(part, role, analysis.item, crop, S.round, !!S.pouch, kind) : toonMaterial(part));
-      mesh.castShadow = real;
-      mesh.position.copy(home).negate(); // 피벗(부품 중심) 기준으로 놓아 날아갈 때 제자리에서 줄어들게
-      mesh.userData.partId = part.id;
-      // 툰은 늘 잉크 외곽선, 실사는 선택했을 때만 초록 외곽선
-      const outline = withOutline(mesh, role === 'body' ? .034 : .026);
-      outline.visible = !real;
-      if (real && role === 'body' && kind === 'can') { // 알루미늄 몸통 위에 인쇄 띠를 감는다
-        const sleeve = new THREE.Mesh(
-          new THREE.CylinderGeometry(.4 * 1.004, .4 * 1.004, 1.14, 96, 1, true, Math.PI + FACE_TURN),
-          new THREE.MeshPhysicalMaterial({ map: crop ? wrapTexture(crop) : canPrint(new THREE.Color(part.color ?? '#d62828'), analysis.item), metalness: .5, roughness: .3, clearcoat: .8 }));
-        sleeve.position.set(0, .72, 0);
-        sleeve.userData.partId = part.id;
-        mesh.add(sleeve);
-      }
-      if (role === 'body' && kind === 'parcel') { // 윗면 날개가 만나는 이음새
-        const seam = new THREE.Mesh(new THREE.PlaneGeometry(S.hx * 2, .012), new THREE.MeshBasicMaterial({ color: 0x6b4a2b }));
-        seam.rotation.x = -Math.PI / 2; seam.position.set(0, S.h + .002, 0);
-        mesh.add(seam);
-      }
-      if (real && !crop && role === 'body' && kind === 'carton') { // 앞면 인쇄
-        const accent = analysis.parts.find((p) => p.role === 'cap')?.color ?? '#1565c0';
-        const front = new THREE.Mesh(new THREE.PlaneGeometry(S.hx * 2 * .98, S.h * .96), new THREE.MeshStandardMaterial({ map: cartonPrint(accent, analysis.item), roughness: .8 }));
-        front.position.set(0, S.h / 2, S.hz + .003);
-        front.userData.partId = part.id;
-        mesh.add(front);
-      }
-      if (crop && role === 'body' && !S.round && !S.pouch) {
-        const fw = S.hx * 2 * .96, fh = S.h * .94;
-        const decal = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshStandardMaterial({ map: toTexture(crop), roughness: .5 }));
-        decal.position.set(0, S.h / 2, S.hz + .004);
-        decal.userData.partId = part.id;
-        mesh.add(decal);
-      }
-      const pivot = new THREE.Group();
-      pivot.position.copy(home);
-      pivot.add(mesh);
-      group.add(pivot);
-      parts.set(part.id, { pivot, mesh, outline, home, top, category: part.category, quip: part.quip });
-    }
-    if (!hasBody) { // 몸통 정보가 없으면 회색 기준 몸통(선택 불가)
-      const ghost = new THREE.Mesh(bodyGeometry(kind, S, false), new THREE.MeshStandardMaterial({ color: 0xcfd6dc, transparent: true, opacity: .35 }));
-      group.add(ghost);
-    }
-
-    // 바닥
-    if (real) {
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ opacity: .18 }));
-      ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; group.add(ground);
-    } else {
-      const floor = new THREE.Mesh(new THREE.CircleGeometry(S.ext + .6, 48), new THREE.MeshBasicMaterial({ color: 0xfff1c9 }));
-      floor.rotation.x = -Math.PI / 2; floor.position.y = -.002; group.add(floor);
-    }
-
-    // 분류별 수거함: 2개까지는 오른쪽에 나란히, 3개부터는 품목 앞에 한 줄로 (뒤 통이 가려지지 않게)
-    const bins = new Map();
-    const cats = opts.bins ?? [...new Set(analysis.parts.map((p) => p.category))];
-    const line = cats.length > 2;
-    cats.forEach((cat, i) => {
-      const bin = line
-        ? makeBin(cat, (i - (cats.length - 1) / 2) * .95, S.ext + .8)
-        : makeBin(cat, S.ext + .85 + i * .85, 0);
-      bins.set(cat, bin); group.add(bin.group);
-    });
-
-    scene.add(group);
-    const frame = new THREE.Box3();
-    for (const o of group.children) if (!(real && o.geometry?.type === 'PlaneGeometry')) frame.expandByObject(o);
-    world = { group, parts, bins, frame: frame.expandByScalar(.1) };
-    fit();
-    applySelection();
-  }
-
-  function select(id) {
-    if (id && separated.has(id)) id = null;
-    selectedId = id;
-    applySelection();
-    selectCb(id);
-  }
-
-  function separate(id) {
-    const p = world?.parts.get(id);
-    if (!p || separated.has(id)) return Promise.resolve();
-    separated.add(id);
-    if (selectedId === id) { selectedId = null; applySelection(); }
-    return new Promise((resolve) => flights.push({ id, p, bin: world.bins.get(p.category), start: performance.now(), resolve }));
-  }
-
-  const tmp = new THREE.Vector3();
-  function stepFlights(now) {
-    for (let k = flights.length - 1; k >= 0; k--) {
-      const f = flights[k];
-      const T = (now - f.start) / 1000, t = Math.min(1, T / .9), e = t * t * (3 - 2 * t);
-      tmp.copy(f.p.home).lerp(f.bin.center, e);
-      tmp.y += Math.sin(Math.PI * e) * .9;
-      f.p.pivot.position.copy(tmp);
-      f.p.pivot.scale.setScalar(Math.max(.001, 1 - .8 * e));
-      f.p.pivot.rotation.y = e * Math.PI * 2;
-      if (t >= 1) f.p.pivot.visible = false;
-      const bounce = T > .9 ? Math.max(0, Math.sin((T - .9) * 10) * Math.exp(-(T - .9) * 4)) * .25 : 0;
-      f.bin.group.scale.setScalar(1 + bounce);
-      if (T > 1.6) { f.bin.group.scale.setScalar(1); flights.splice(k, 1); landed.add(f.id); f.resolve(); }
-    }
-  }
-
-  // 틀렸을 때 부품을 좌우로 흔든다
-  function shake(id) {
-    const p = world?.parts.get(id);
-    if (p) shakes.push({ p, start: performance.now() });
-  }
-  function stepShakes(now) {
-    for (let k = shakes.length - 1; k >= 0; k--) {
-      const { p, start } = shakes[k], T = (now - start) / 1000;
-      p.pivot.position.x = p.home.x + (T < .45 ? Math.sin(T * 40) * .06 * (1 - T / .45) : 0);
-      if (T >= .45) shakes.splice(k, 1);
-    }
-  }
-
-  function reset() {
-    if (!world) return;
-    flights.length = 0; separated.clear(); landed.clear();
-    for (const p of world.parts.values()) {
-      p.pivot.position.copy(p.home); p.pivot.scale.setScalar(1); p.pivot.rotation.set(0, 0, 0); p.pivot.visible = true;
-    }
-    for (const b of world.bins.values()) b.group.scale.setScalar(1);
-    select(null);
-  }
-
-  // 탭 선택(두 손가락 제스처 중에는 무시)
+  // 선반에서 물건 누르기 (드래그·두 손가락 제스처는 무시)
   const ray = new THREE.Raycaster();
   const pointers = new Set();
   let tapStart = null;
@@ -638,16 +760,11 @@ export function createMeshViewer(canvas, overlay, style) {
   canvas.addEventListener('pointerup', (e) => {
     const wasTap = tapStart && pointers.size === 1 && Math.hypot(e.clientX - tapStart[0], e.clientY - tapStart[1]) <= 6;
     pointers.delete(e.pointerId); tapStart = null;
-    if (!wasTap || !world) return;
+    if (!wasTap || !world?.shelf) return;
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
-    const meshes = [...world.parts.entries()].filter(([id]) => !separated.has(id)).map(([, p]) => p.mesh);
-    const binMeshes = binCb ? [...world.bins.values()].map((b) => b.mesh) : [];
-    const hit = ray.intersectObjects([...meshes, ...binMeshes], false)[0]?.object;
-    if (hit?.userData.binCat) { binCb(hit.userData.binCat); return; }
-    const id = hit?.userData.partId ?? null;
-    if (binCb && !id) return; // 연습 중에는 빈 곳을 눌러도 선택을 유지한다
-    select(id && id !== selectedId ? id : null);
+    const hit = ray.intersectObjects(world.items.map((b) => b.root), true).find((h) => h.object.userData.pick !== undefined);
+    if (hit) pickCb(hit.object.userData.pick);
   });
 
   let running = true;
@@ -663,21 +780,17 @@ export function createMeshViewer(canvas, overlay, style) {
   }
   renderer.setAnimationLoop((now) => {
     if (!running || !resize()) return;
-    stepFlights(now);
-    stepShakes(now);
+    stepTweens(now);
+    if (world) stepDrops(now);
     controls.update();
     renderer.render(scene, camera);
     css.render(scene, camera);
   });
 
   return {
-    show, select, separate, reset,
-    onSelect(cb) { selectCb = cb; },
-    onBinTap(cb) { binCb = cb; },
-    shake,
+    showShelf, showItem, play,
+    onPick(cb) { pickCb = cb; },
     setActive(on) { running = on; },
-    isSeparated: (id) => separated.has(id),
-    isLanded: (id) => landed.has(id),
     snapshot() { renderer.render(scene, camera); return canvas.toDataURL('image/png'); },
   };
 }

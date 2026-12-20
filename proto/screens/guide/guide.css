@@ -1,5 +1,4 @@
 /* 가이드 화면(G1~G4) 전용 스타일. 공통 토큰·컴포넌트는 base.css */
-.style-switch { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-3); padding: var(--px); }
 
 /* 3D 무대: 하늘 그라데이션 */
 .viewer-wrap { position: relative; overflow: hidden; background: linear-gradient(var(--sky-1), var(--sky-2)); }
@@ -18,11 +17,11 @@
 .bubble-3d::after { content: ""; position: absolute; bottom: -9px; right: 18px; width: 12px; height: 9px; background: var(--ol); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .bin-tag { padding: var(--sp-1) var(--sp-2); font: 700 var(--fs-caption)/16px var(--f-ui); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .2); white-space: nowrap; }
 
-/* 도감(G1) */
+/* 도감(G1): 분류 탭 → 선반 → 분해 */
+.playbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); }
+.playbar[hidden], .stepbox[hidden] { display: none; }
+.shelf-tag { padding: var(--sp-1) var(--sp-2); background: rgba(255, 255, 255, .92); color: var(--ink); font: 500 var(--fs-caption)/16px var(--f-ui); white-space: nowrap; box-shadow: 0 0 0 2px var(--ol); }
 .g-summary { margin: 0; font: 500 var(--fs-head)/22px var(--f-ui); }
-/* 분리 연습(G2) */
-.bins { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-3); padding: var(--px); }
-.chipbtn.bin { display: flex; align-items: center; justify-content: center; }
 .check:disabled { cursor: default; }
 .xp { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); font: 500 var(--fs-caption)/16px var(--f-ui); }
 .lv { background: var(--ol); color: var(--yellow); padding: var(--sp-1) var(--sp-2); }
@@ -119,7 +118,6 @@ a.ok.as-btn { display: flex; align-items: center; justify-content: center; text-
 .stepchip.now { border-color: var(--ol); background: var(--yellow); color: var(--ink); }
 .stepchip.now .st { background: var(--ol); color: var(--yellow); }
 .stepchip.next { border-color: var(--ol); color: var(--ink); }
-.stepbox .miss { font: 500 var(--fs-caption)/16px var(--f-ui); color: var(--sub); }
 .why { margin: var(--sp-2) 0 0; }
 
 /* G4 주간 달력 */
