@@ -93,7 +93,7 @@ areum-world/
 | 홈 | [`proto/screens/home/`](./proto/screens/home/) | `feat/home-camera` | [H1~H7](./docs/PRD.md#41-홈--7개) |
 | 가이드 | [`proto/screens/guide/`](./proto/screens/guide/) | `feat/guide-catalog` | [G1~G4](./docs/PRD.md#42-가이드--4개) |
 | 우리 동네 | [`proto/screens/town/`](./proto/screens/town/) | `feat/town-map` | [T1~T4](./docs/PRD.md#43-우리-동네게임--4개) |
-| 설정 | [`proto/screens/settings/`](./proto/screens/settings/) | `feat/settings-region` | [S1~S2](./docs/PRD.md#44-설정--2개) |
+| 설정 | [`proto/screens/settings/`](./proto/screens/settings/) | `feat/settings-region` | [S1~S4](./docs/PRD.md#44-설정--4개) |
 
 ## 공용 파일과 문서
 
