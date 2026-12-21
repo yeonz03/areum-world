@@ -1,8 +1,10 @@
-// [AW-04 설정] 내 정보(이름) · S1 우리 동네 선택 · S2 배출 알림. 디자인과 자료는 홈 것을 그대로 쓴다 (README 참고)
+// [AW-04 설정] 내 정보(이름) · S1 우리 동네 선택 · S2 배출 알림 · 우리 건물 규칙 · 데이터 출처 · 개인정보 안내. 디자인과 자료는 홈 것을 그대로 쓴다 (README 참고)
 import { icon, logo } from '../home/sprites.js';
 import { REGIONS, REGION_KEY, readRegion, searchZones } from '../home/schedule.js';
 import { readProfile, writeProfile, avatarSvg, dots, NAME_MAX } from './profile.js';
 import { readAlarm, writeAlarm, askPermission, startAlarm } from './alarm.js';
+import { BUILDING_KEY, LIMITS, readBuilding, writeBuilding, setBuildingOn, removeBuilding, buildingSummary, clearAw, recordIds } from './building.js';
+import { removeRecord } from '../home/sync.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const app = $('#app'), sheetEl = $('#sheet'), toastEl = $('#toast'), liveEl = $('#live');
@@ -11,6 +13,9 @@ const region = () => readRegion(localStorage.getItem(REGION_KEY));
 // 연필 (홈 아이콘과 같은 도트 격자, 글자색을 따라간다)
 const PEN = ['......oo..', '.....o..o.', '....oooo..', '...o..o...', '..o..o....', '.o..o.....', 'o..o......', 'ooo.......'];
 const pen = () => `<span class="ico ico-pen">${dots(PEN, { o: 'currentColor' })}</span>`;
+// 자물쇠 (개인정보 안내). 연필과 같은 10×8 도트
+const LOCK = ['...oooo...', '..o....o..', '..o....o..', 'oooooooooo', 'o........o', 'o...oo...o', 'o........o', 'oooooooooo'];
+const lock = () => `<span class="ico ico-lock">${dots(LOCK, { o: 'currentColor' })}</span>`;
 
 let toastTimer;
 function toast(text) {
@@ -21,14 +26,24 @@ function toast(text) {
 const say = (text) => { liveEl.textContent = text; };
 
 function draw(focus) {
-  const { name } = readProfile(), r = region(), a = readAlarm();
+  const { name } = readProfile(), r = region(), a = readAlarm(), b = readBuilding();
   app.innerHTML = `<header class="top home"><span class="logo spr" aria-hidden="true">${logo()}</span><h1 tabindex="-1">설정</h1></header>
 <main>
-  <section class="pbox me" aria-label="내 정보"><span class="av">${avatarSvg()}</span><p class="name"><b>${esc(name)}</b><button class="iconbtn" data-act="name" aria-label="이름 수정">${pen()}</button></p></section>
+  <section class="pbox me" aria-label="내 정보"><span class="av">${avatarSvg()}</span><p class="name"><b>${esc(name)}</b><button class="iconbtn" data-act="name" aria-label="이름 수정">${pen()}</button></p><p class="guest">로그인 없이 이 기기에서 쓰는 중이에요</p></section>
   <section class="pbox rows" aria-label="동네와 알림">
     <button class="row" data-act="region">${icon('pin')}우리 동네<span class="val">${r.state === 'ok' ? esc(r.label) : '동네 선택'}</span>${icon('next')}</button>
     <div class="row">${icon('clock')}<span id="al">배출 알림</span><button class="sw" role="switch" aria-checked="${a.on}" aria-labelledby="al" data-act="alarm"></button></div>
     ${a.on ? `<label class="row"><span class="pad"></span>알림 시각<input type="time" id="at" value="${a.time}" required></label>` : ''}
+  </section>
+  <section class="pbox rows" aria-labelledby="bt">
+    <button class="row" data-act="building">${icon('house')}<span id="bt">우리 건물 규칙</span><span class="val">${b ? esc(b.name) : '등록 안 함'}</span>${icon('next')}</button>
+    ${b ? `<p class="note">${esc(buildingSummary(b))}</p>
+    <div class="row"><span class="pad"></span><span id="bo">판별 결과에 건물 규칙 적용</span><button class="sw" role="switch" aria-checked="${b.on}" aria-labelledby="bo" data-act="building-on"></button></div>`
+    : '<p class="note">아파트·오피스텔처럼 건물에서 따로 정한 분리수거장과 시간이 있으면 등록해 두세요. 없으면 우리 동네 기준으로 안내해요.</p>'}
+  </section>
+  <section class="pbox rows" aria-label="안내">
+    <button class="row" data-act="sources">${icon('book')}안내 정보는 어디서 오나요?<span class="val"></span>${icon('next')}</button>
+    <button class="row" data-act="privacy">${lock()}내 정보는 이렇게 다뤄요<span class="val"></span>${icon('next')}</button>
   </section>
 </main>
 <nav aria-label="메뉴"><a href="../home/">${icon('cam')}홈</a><a href="../guide/">${icon('book')}가이드</a><a href="../town/dist/">${icon('house')}우리 동네</a><span aria-current="page">${icon('gear')}설정</span></nav>`;
@@ -86,6 +101,71 @@ function pickZone(id) {
   if (alarmAfterRegion) { alarmAfterRegion = false; toggleAlarm(); }
 }
 
+/* ---------- 우리 건물 규칙 ---------- */
+function buildingSheet() {
+  const b = readBuilding() ?? {};
+  const v = (k) => esc(b[k] ?? '');
+  openSheet(b.name ? '우리 건물 규칙 수정' : '우리 건물 규칙 등록', `<p class="tip">건물에서 안내한 분리수거장 위치와 시간을 적어 주세요. 이 기기에만 저장돼요.</p>
+<form id="bf" class="bform">
+  <label>건물 이름<span class="field"><input name="name" maxlength="${LIMITS.name}" value="${v('name')}" placeholder="예: 봉천동 ○○오피스텔" required></span></label>
+  <label>분리수거장 위치<span class="field"><input name="place" maxlength="${LIMITS.place}" value="${v('place')}" placeholder="예: 지하 1층 분리수거장"></span></label>
+  <label>음식물 수거기 위치 (있으면)<span class="field"><input name="food" maxlength="${LIMITS.food}" value="${v('food')}" placeholder="예: 1층 후문 RFID 수거기"></span></label>
+  <div class="times"><label>배출 시작<span class="field"><input type="time" name="from" value="${v('from')}"></span></label><label>배출 끝<span class="field"><input type="time" name="to" value="${v('to')}"></span></label></div>
+  <label>메모<span class="field"><input name="memo" maxlength="${LIMITS.memo}" value="${v('memo')}" placeholder="예: 스티로폼은 토요일만"></span></label>
+  <button class="btn-big" type="submit">저장</button>
+  ${b.name ? '<button class="link" type="button" data-act="building-del">건물 규칙 지우기</button>' : ''}
+</form>`);
+}
+function saveBuilding(e) {
+  e.preventDefault();
+  const fd = Object.fromEntries(new FormData(e.target));
+  if (!writeBuilding(localStorage, fd, readBuilding()?.on ?? true)) { toast('건물 이름을 적어 주세요'); e.target.name.focus(); return; }
+  closeSheet(false); draw('[data-act="building"]'); toast('건물 규칙을 저장했어요');
+}
+function deleteBuilding() {
+  removeBuilding(localStorage);
+  closeSheet(false); draw('[data-act="building"]'); toast('건물 규칙을 지웠어요');
+}
+function toggleBuilding() {
+  const b = readBuilding();
+  if (!b) return;
+  setBuildingOn(localStorage, !b.on); draw('[data-act="building-on"]');
+}
+
+/* ---------- 안내 정보 출처 ---------- */
+function sourcesSheet() {
+  const r = region();
+  const gu = r.state === 'ok' ? r.gu : null;
+  const link = (s) => s?.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>` : esc(s?.name ?? '');
+  openSheet('안내 정보는 어디서 오나요?', `<dl class="src">
+  <dt>배출 요일·시간·장소</dt><dd>서울 25개 구청 누리집의 공식 안내를 2026년 12월 17일에 확인해 옮겼어요.${gu ? `<br>${esc(gu.name)}: ${link(gu.source)}` : '<br>우리 동네를 고르면 그 구의 안내 링크가 보여요.'}</dd>
+  <dt>품목별 분리배출 방법</dt><dd>서울시 분리배출 기준과 안내 자료예요. 품목마다 결과 카드 아래에 출처가 적혀 있어요.</dd>
+  <dt>사진 품목 판별</dt><dd>Google Gemini API가 물건과 재질을 제안해요. 판별 결과는 참고용이에요.</dd>
+  <dt>주변 수거함</dt><dd>공공데이터포털 표준데이터예요. 실제 위치·운영과 다를 수 있어요.</dd>
+  <dt>우리 동네 지도</dt><dd>OpenFreeMap · OpenStreetMap 기여자(ODbL) · MapLibre</dd>
+</dl><p class="note">자료가 실제와 다르면 구청 안내가 우선이에요.</p>`);
+}
+
+/* ---------- 개인정보 안내 · 이 기기 데이터 지우기 ---------- */
+function privacySheet() {
+  openSheet('내 정보는 이렇게 다뤄요', `<ul class="plist">
+  <li>이름, 우리 동네, 배출 알림, 건물 규칙, 배출 기록은 이 브라우저에만 저장돼요. 로그인은 없어요.</li>
+  <li>배출 완료를 누르면 모두의 배출 현황을 위해 무작위 기기 번호와 품목 이름·분류만 서버로 보내요. 이름과 사진은 보내지 않아요.</li>
+  <li>사진으로 판별할 때만 사진을 서버를 거쳐 Google Gemini API로 보내요. 이 앱의 서버는 사진을 저장하지 않고, 학습에도 쓰지 않아요.</li>
+</ul><button class="btn wipe" type="button" data-act="wipe">이 기기의 데이터 지우기</button>`);
+}
+function wipeSheet() {
+  openSheet('이 기기의 데이터를 지울까요?', `<p class="tip">이름, 우리 동네, 배출 알림, 건물 규칙, 배출 기록, 우리 동네 화면 기록을 모두 지워요. 서버에 보낸 배출 기록도 함께 지워요. 되돌릴 수 없어요.</p>
+<div class="two"><button class="btn" type="button" data-act="sheet-close">취소</button><button class="ok" type="button" data-act="wipe-go">지우기</button></div>`);
+}
+function wipe() {
+  recordIds(localStorage).forEach((id) => removeRecord(id)); // 기기 번호(aw.device)를 지우기 전에 보낸다
+  const n = clearAw(localStorage);
+  try { for (let i = sessionStorage.length - 1; i >= 0; i -= 1) { const k = sessionStorage.key(i); if (k?.startsWith('aw.')) sessionStorage.removeItem(k); } } catch {}
+  try { indexedDB.deleteDatabase('areum_v3_db'); } catch {} // 우리 동네 화면 기록
+  closeSheet(false); draw('h1'); toast(n ? '이 기기의 데이터를 지웠어요' : '지울 데이터가 없어요');
+}
+
 /* ---------- 배출 알림 (S2) ---------- */
 async function toggleAlarm() {
   const a = readAlarm();
@@ -101,7 +181,11 @@ function saveTime(input) {
 }
 
 /* ---------- 이벤트 ---------- */
-const ACTS = { name: nameSheet, region: regionSheet, alarm: toggleAlarm, gus: () => findRegion(''), 'sheet-close': () => closeSheet() };
+const ACTS = {
+  name: nameSheet, region: regionSheet, alarm: toggleAlarm, gus: () => findRegion(''), 'sheet-close': () => closeSheet(),
+  building: buildingSheet, 'building-on': toggleBuilding, 'building-del': deleteBuilding,
+  sources: sourcesSheet, privacy: privacySheet, wipe: wipeSheet, 'wipe-go': wipe,
+};
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act], [data-gu], [data-zone]');
   if (!el) return;
@@ -111,12 +195,12 @@ document.addEventListener('click', (e) => {
   if (el.dataset.act === 'sheet-close') alarmAfterRegion = false;
   ACTS[el.dataset.act]?.();
 });
-document.addEventListener('submit', (e) => { if (e.target.id === 'nf') saveName(e); });
+document.addEventListener('submit', (e) => { if (e.target.id === 'nf') saveName(e); if (e.target.id === 'bf') saveBuilding(e); });
 document.addEventListener('input', (e) => { if (e.target.id === 'rq') findRegion(e.target.value); });
 document.addEventListener('change', (e) => { if (e.target.id === 'at') saveTime(e.target); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { alarmAfterRegion = false; closeSheet(); } });
 // 다른 창(홈)에서 동네를 바꾸면 따라 바꾼다
-addEventListener('storage', (e) => { if ([REGION_KEY, 'aw.profile', 'aw.alarm'].includes(e.key) && sheetEl.hidden) draw(); });
+addEventListener('storage', (e) => { if ([REGION_KEY, 'aw.profile', 'aw.alarm', BUILDING_KEY, null].includes(e.key) && sheetEl.hidden) draw(); });
 
 draw();
 startAlarm();

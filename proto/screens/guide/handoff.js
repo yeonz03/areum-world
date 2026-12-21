@@ -68,6 +68,5 @@ export function quickCardHTML(g, { fromHome }, esc) {
   return `<h2 class="answer-h">${esc(g.item)}</h2>
     ${rows ? `<dl class="quick">${rows}</dl>` : ''}
     ${g.cautions.length ? `<h3 class="sec">주의할 점</h3><ul class="quick-cautions">${g.cautions.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-    <p class="caption">입체 모형과 분리 순서는 아래 가이드 품목에서 볼 수 있어요.</p>
     ${fromHome ? '<a class="linkbtn" href="../home/">홈으로 돌아가기</a>' : ''}`;
 }

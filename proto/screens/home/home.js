@@ -56,7 +56,7 @@ function draw(name) {
   app.innerHTML = VIEWS[name]();
   scrollTo(0, 0);
   if (name === 'result') slideTo(session.index);
-  if (name === 'home') speak();
+  if (name === 'home') { speak(); ringInit(); }
   if (opened) $('h1', app)?.focus({ preventScroll: true }); // 처음 열 때는 제목을 선택하지 않는다
   if (name === 'camera') startCamera();
 }
@@ -99,16 +99,111 @@ const ask = () => {
   if (state !== 'ok') return askRegion(state === 'unset' ? '동네를 고르면 배출 시간을 알려드려요' : '이 동네 일정을 확인할 수 없어요');
   return ONE ? ASK_ONE : ASK;
 };
-const friendsHTML = () => (ONE ? [HOST] : Object.keys(FRIENDS)).map((cat) => `<button class="friend" data-friend="${cat}" aria-label="${FRIENDS[cat][0]} 통">${bin(cat)}</button>`).join('');
-function become(cat) {
-  const f = $('.friend');
-  if (!ONE || f.dataset.friend === cat) return;
-  f.dataset.friend = cat; f.setAttribute('aria-label', `${FRIENDS[cat][0]} 통`); f.innerHTML = bin(cat);
+/* ---------- 원형으로 둘러선 쓰레기통 친구들 (2026-12-21) ----------
+   일곱 친구가 둥글게 서 있고 가운데(앞)에 선 친구가 크게 보인다. 옆으로 밀면 돌아가며 다른 친구가 앞에 선다.
+   쓰레기를 버리면 그 쓰레기를 받을 친구가 앞으로 돌아와서 먹고, 그대로 앞에 선다.
+   끝없이 돌도록 같은 줄을 세 번 이어 붙이고(가운데 줄만 화면 낭독기에 읽힌다), 멈추면 가운데 줄로 조용히 옮긴다. */
+const RING = Object.keys(FRIENDS);
+const FRONT_KEY = 'aw.home.front', ATE_KEY = 'aw.home.ate';
+const front = () => { const c = sessionStorage.getItem(FRONT_KEY); return RING.includes(c) ? c : HOST; };
+// 보이는 친구(.circle)와 손으로 미는 줄(.ring)을 나눈다. 줄은 투명한 칸만 있고, 줄이 움직인 만큼 친구들이 원 위를 돈다
+const seatHTML = () => RING.map((cat) => `<span class="friend seat" data-friend="${cat}"><span class="pose">${bin(cat)}</span></span>`).join('');
+const trackHTML = () => [0, 1, 2].flatMap((copy) => RING.map((cat) => `<button class="rslot" data-friend="${cat}" data-copy="${copy}"${copy === 1 ? '' : ' aria-hidden="true" tabindex="-1"'} aria-label="${FRIENDS[cat][0]} 통"></button>`)).join('');
+const friendsHTML = () => RING.map((cat) => `<button class="friend" data-friend="${cat}" aria-label="${FRIENDS[cat][0]} 통">${bin(cat)}</button>`).join('');
+const ringEl = () => $('#ring');
+const midOf = (f) => f.offsetLeft + f.offsetWidth / 2;
+const ringMid = (box) => box.scrollLeft + box.clientWidth / 2;
+const friendOf = (cat) => ringEl()?.querySelector(`[data-copy="1"][data-friend="${cat}"]`);
+const binOf = (cat) => $(`#circle [data-friend="${cat}"] .bin`);
+// 원 위의 자리: 앞은 크게, 옆으로 갈수록 작아지며 뒤쪽(위)으로 올라간다. 줄을 미는 만큼 이어서 움직인다
+const R_X = 150, R_Y = 18;
+function ringPaint() {
+  const box = ringEl(), seats = $('#circle')?.children; if (!box || !seats) return;
+  const first = box.firstElementChild, w = first.offsetWidth;
+  const pos = (ringMid(box) - midOf(first)) / w; // 지금 앞에 선 칸 번호 (소수)
+  RING.forEach((cat, i) => {
+    let rel = (((i - pos) % 7) + 7) % 7; if (rel > 3.5) rel -= 7;
+    const a = (rel * 2 * Math.PI) / 7, near = Math.cos(a);
+    const k = Math.max(0.4, 1 - 0.4 * Math.abs(rel));
+    const x = R_X * Math.sin(a), y = -R_Y * (1 - near) - 6 * Math.min(2, Math.abs(rel));
+    const f = seats[i];
+    f.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${k.toFixed(3)})`;
+    f.style.zIndex = String(Math.round(near * 10) + 10);
+    f.style.opacity = String(Math.max(0, Math.min(1, (2.9 - Math.abs(rel)) / 0.5)));
+    f.classList.toggle('front', Math.abs(rel) < 0.5);
+  });
 }
+function ringCentered() {
+  const box = ringEl(); if (!box) return null;
+  const c = ringMid(box);
+  return [...box.children].reduce((a, f) => (Math.abs(midOf(f) - c) < Math.abs(midOf(a) - c) ? f : a));
+}
+function ringJump(cat) { // 같은 친구의 가운데 줄로 조용히 옮긴다 (보이는 모습은 그대로)
+  const box = ringEl(), f = friendOf(cat); if (!box || !f) return;
+  box.scrollLeft = midOf(f) - box.clientWidth / 2; ringPaint();
+}
+// 누른 곳에 보이는 친구를 찾는다 (가장 앞에 있는 친구부터)
+function seatAt(x, y) {
+  const hit = [...($('#circle')?.children ?? [])].filter((f) => f.style.opacity !== '0').map((f) => ({ f, r: $('.bin', f).getBoundingClientRect() }))
+    .filter(({ r }) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
+    .sort((p, q) => Number(q.f.style.zIndex) - Number(p.f.style.zIndex))[0];
+  return hit?.f.dataset.friend;
+}
+let spinWait = null, settleTimer = 0;
+function ringSettle() {
+  const f = ringCentered(); if (!f) return;
+  const cat = f.dataset.friend;
+  if (f.dataset.copy !== '1') ringJump(cat);
+  if (spinWait) { const done = spinWait; spinWait = null; done(friendOf(cat)); return; }
+  if (cat === front()) return;
+  sessionStorage.setItem(FRONT_KEY, cat); // 손으로 돌려 새 친구가 앞에 서면 인사한다
+  talkClose(); talk(cat, ...FRIENDS[cat]); binOf(cat)?.classList.add('happy', 'gulp');
+}
+function ringInit() {
+  const box = ringEl(); if (!box) return;
+  ringJump(front());
+  box.addEventListener('click', (e) => { // 보이는 친구 기준으로 누른 친구를 고른다 (키보드는 칸 그대로)
+    const cat = e.detail ? seatAt(e.clientX, e.clientY) : e.target.closest('.rslot')?.dataset.friend;
+    e.stopPropagation(); if (cat) greet(cat);
+  });
+  box.addEventListener('scroll', () => {
+    requestAnimationFrame(ringPaint);
+    clearTimeout(settleTimer); settleTimer = setTimeout(ringSettle, 140);
+  }, { passive: true });
+  let ate = []; try { ate = JSON.parse(sessionStorage.getItem(ATE_KEY) ?? '[]'); } catch {}
+  sessionStorage.removeItem(ATE_KEY);
+  if (ate.length) setTimeout(() => eat(ate), 400);
+}
+// 그 친구를 가장 가까운 쪽으로 돌려 앞에 세운다. 다 돌면 앞에 선 친구(버튼)를 돌려준다
+function spin(cat) {
+  const box = ringEl(); if (!box) return Promise.resolve(null);
+  sessionStorage.setItem(FRONT_KEY, cat);
+  const c = ringMid(box);
+  const near = [...box.querySelectorAll(`[data-friend="${cat}"]`)].reduce((a, f) => (Math.abs(midOf(f) - c) < Math.abs(midOf(a) - c) ? f : a));
+  if (Math.abs(midOf(near) - c) < 2) { ringJump(cat); return Promise.resolve(friendOf(cat)); }
+  spinWait?.(null);
+  return new Promise((done) => {
+    const timer = setTimeout(() => { if (spinWait === finish) { spinWait = null; ringJump(cat); done(friendOf(cat)); } }, 1200);
+    const finish = (f) => { clearTimeout(timer); done(f); };
+    spinWait = finish;
+    box.scrollTo({ left: midOf(near) - box.clientWidth / 2, behavior: calm ? 'instant' : 'smooth' });
+  });
+}
+// 배출 완료하고 홈으로 오면, 버린 물건을 받을 친구가 차례로 앞으로 돌아와 먹는다 (분류마다 하나씩, 최대 3번)
+async function eat(list) {
+  for (const { cat, spr, name } of list) {
+    if (screen !== 'home') return;
+    const f = await spin(cat); if (!f) return;
+    talkClose(); talk(cat, `${name} 잘 받았어!`, FRIENDS[cat][1]);
+    await fly(spr, $('.find .btn-big'), binOf(cat));
+    await wait(500);
+  }
+}
+function become() {} // 예전 '큰 통 하나가 변신' 방식의 자리. 이제는 친구가 돌아와 앞에 선다
 const shootHTML = () => `<button class="btn-big shoot" data-act="camera">${icon('cam')}사진으로 판별하기</button>`;
 const heroHTML = () => `<section class="hero pbox${ONE ? ' one' : ''}" id="hero" aria-label="무엇을 버리나요?">${cloud()}${cloud()}
   <div class="talk" id="talk" aria-live="polite">${ask()}</div>
-  <div class="friends">${friendsHTML()}</div></section>`;
+  ${ONE ? `<div class="circle" id="circle" aria-hidden="true">${seatHTML()}</div><div class="friends ring" id="ring" aria-label="쓰레기통 친구들. 옆으로 밀면 돌아가요">${trackHTML()}</div>` : `<div class="friends">${friendsHTML()}</div>`}</section>`;
 // key가 있으면(품목 안내) 말풍선을 눌러 자세한 창을 열 수 있다
 function talk(cat, title, text, key = '') {
   become(cat);
@@ -127,6 +222,10 @@ function talkClose() {
 }
 // 통을 누르면 한마디 한다. 통이 하나일 때는 누를 때마다 다음 친구로 바뀐다
 function greet(cat) {
+  if (ONE) { // 옆 친구를 누르면 돌아와 앞에 서고, 앞 친구를 누르면 한마디 한다
+    spin(cat).then((f) => { if (!f) return; talkClose(); talk(cat, ...FRIENDS[cat]); binOf(cat)?.classList.add('happy', 'gulp'); });
+    return;
+  }
   const cats = Object.keys(FRIENDS);
   const next = ONE && $('.friend.pick') ? cats[(cats.indexOf(cat) + 1) % cats.length] : cat;
   talkClose(); talk(next, ...FRIENDS[next]);
@@ -146,8 +245,10 @@ setInterval(() => {
 function intro() {
   if (!ONE || calm || sessionStorage.getItem('aw.home.intro')) return;
   sessionStorage.setItem('aw.home.intro', '1');
-  const b = $('.friend .bin');
-  fly('milk', $('.find .btn-big'), b, 600).then(() => setTimeout(() => { if (!$('.friend.pick')) b.classList.remove('happy', 'gulp'); }, 1200));
+  spin(HOST).then((f) => {
+    const b = f && binOf(HOST); if (!b) return;
+    fly('milk', $('.find .btn-big'), b, 600).then(() => setTimeout(() => { if (!$('.friend.pick')) b.classList.remove('happy', 'gulp'); }, 1200));
+  });
 }
 
 /* ---------- 카메라와 앨범 ---------- */
@@ -541,7 +642,9 @@ function tip(key, slot) {
   if ($('#hero').getBoundingClientRect().top < 60) scrollTo(0, 0);
   talk(it.cat, `${it.name}${josa(it.name, '은', '는')} ${it.bin}${josa(it.bin, '으로', '로')}!`, it.how, key);
   slot.classList.add('away');
-  fly(it.spr, slot, $(`.friend[data-friend="${it.cat}"] .bin`)).then(() => slot.classList.remove('away'));
+  if (!ONE) { fly(it.spr, slot, $(`.friend[data-friend="${it.cat}"] .bin`)).then(() => slot.classList.remove('away')); return; }
+  // 받을 친구가 앞으로 돌아온 뒤에 물건이 날아간다
+  spin(it.cat).then((f) => (f ? fly(it.spr, slot, binOf(it.cat)) : null)).then(() => slot.classList.remove('away'));
 }
 function celebrate() {
   session.found.forEach((f, i) => {
@@ -606,9 +709,16 @@ const ACTS = {
   confirm: () => { keep(confirmItem(session, session.index)); redraw(); say('확인했어요.'); },
   unfix: () => { keep(undoCorrect(session, session.index)); redraw(); },
   complete() {
-    if (records.complete(session, ITEMS)) { sendRecord(records.list()[0], localStorage.getItem(REGION_KEY)); go('done'); celebrate(); }
+    if (records.complete(session, ITEMS)) {
+      sendRecord(records.list()[0], localStorage.getItem(REGION_KEY));
+      // 홈으로 돌아가면 친구들이 이 물건들을 받아먹는다 (분류마다 하나, 최대 3개)
+      const seen = new Set(), ate = [];
+      session.found.forEach((f) => { const it = ITEMS[f.key]; if (it && RING.includes(it.cat) && !seen.has(it.cat) && ate.length < 3) { seen.add(it.cat); ate.push({ cat: it.cat, spr: it.spr, name: nameOf(f) }); } });
+      if (ate.length) sessionStorage.setItem(ATE_KEY, JSON.stringify(ate));
+      go('done'); celebrate();
+    }
   },
-  undo() { records.undo(session.id); removeRecord(session.id); history.back(); toast('배출 기록을 되돌렸어요.'); },
+  undo() { sessionStorage.removeItem(ATE_KEY); records.undo(session.id); removeRecord(session.id); history.back(); toast('배출 기록을 되돌렸어요.'); },
   'talk-close': talkClose,
   'sheet-close': () => closeSheet(),
 };

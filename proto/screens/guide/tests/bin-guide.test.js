@@ -41,5 +41,5 @@ test('모든 분류에 주의점이 있다', () => {
 test('없는 부품 id는 품목 전체 안내로 돌아간다', () => {
   const g = binGuide(ex('음료 캔'), 'nope');
   assert.equal(g.part, null);
-  assert.equal(g.steps.length, 2);
+  assert.equal(g.steps.length, 1); // 캔은 몸통 하나 (따개는 떼지 않아 따로 두지 않는다)
 });

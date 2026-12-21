@@ -1,4 +1,4 @@
-// [G3] 수거통과 배출 방법: 품목(또는 부품)을 고르면 알맞은 수거통을 먼저, 이어서 분리 순서와 주의점.
+// [G3] 수거통과 배출 방법: 품목(또는 부품)을 고르면 알맞은 수거통을 먼저, 이어서 주의점. (부품 목록 steps는 수거통별 부품 이름에 쓴다)
 // 주의점은 전국 공통 분리배출 요령 수준의 일반 안내다. 지역별 요일·장소는 G4(rules.html)에서 본다.
 export const CAUTIONS = {
   플라스틱: ['내용물을 비우고 물로 헹궈요.', '다른 재질의 라벨·스티커는 떼요.', '음식물이 지워지지 않을 만큼 더러우면 일반쓰레기로.'],
@@ -18,7 +18,7 @@ const uniq = (xs) => [...new Set(xs)];
 export function binGuide(item, partId = null) {
   const part = item.parts.find((p) => p.id === partId) ?? null;
   const body = item.parts.find((p) => p.role === 'body');
-  // 몸통은 맨 마지막에 버린다 (G2 분리 연습과 같은 순서)
+  // 몸통은 맨 마지막에 버린다 (G1 입체 도감의 분해 순서와 같다)
   const ordered = part ? [part] : [...item.parts.filter((p) => p !== body), ...(body ? [body] : [])];
   // 수거통은 몸통이 가는 통을 먼저 (품목 대부분이 가는 곳)
   const bins = part ? [part.category] : uniq([body?.category, ...item.parts.map((p) => p.category)].filter(Boolean));

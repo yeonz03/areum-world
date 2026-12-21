@@ -41,7 +41,7 @@ function render() {
 
   // 기준 지역: 설정의 기본 지역이 있으면 그것, 없으면 [우리 동네 선택] 안내와 직접 고르기 (PRD 5장)
   $('base-home').innerHTML = home
-    ? `<p><b>${esc(full(home))}</b> <span class="caption">설정의 기본 지역</span></p><a class="linkbtn" href="../settings/">기본 지역 바꾸기 (설정)</a>`
+    ? `<p><b>${esc(full(home))}</b></p><a class="linkbtn" href="../settings/">기본 지역 바꾸기 (설정)</a>`
     : `<p class="muted">기본 지역이 아직 없어요. 아래에서 지역을 골라 규칙을 먼저 볼 수 있어요.</p><a class="ok as-btn" href="../settings/">우리 동네 선택</a>`;
   $('base-pick').hidden = !!home;
   if (!home) {

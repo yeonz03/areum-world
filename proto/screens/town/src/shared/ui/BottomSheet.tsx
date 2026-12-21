@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { TOSS_SHEET_SPRING } from "@/shared/motion/toss";
 
 interface BottomSheetProps {
   open: boolean;
@@ -72,7 +71,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ open, title, onClose, 
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
+          transition={{ duration: 0.12 }}
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
@@ -81,10 +80,10 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ open, title, onClose, 
             ref={panelRef}
             tabIndex={-1}
             className="sheet-panel"
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={TOSS_SHEET_SPRING}
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 24, opacity: 0 }}
+            transition={{ duration: 0.14, ease: "easeOut" }}
             drag="y"
             dragConstraints={{ top: 0, bottom: 260 }}
             dragElastic={{ top: 0.04, bottom: 0.35 }}
@@ -97,7 +96,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({ open, title, onClose, 
               style={{
                 width: 44,
                 height: 5,
-                background: "var(--line)",
+                background: "var(--sub)",
                 margin: "0 auto 12px",
                 cursor: "grab",
               }}

@@ -1,4 +1,4 @@
-// [G3] 수거통과 배출 방법: 품목이나 부품을 골라 버릴 곳(수거통)을 먼저 보고, 분리 순서와 주의점을 본다.
+// [G3] 수거통과 배출 방법: 품목이나 부품을 골라 버릴 곳(수거통)과 언제 내놓는지, 주의점을 본다. 분해 순서는 G1 입체 도감에서 본다.
 // 규칙은 bin-guide.js, 품목은 examples.js. ?i=품목번호&part=부품id 로 바로 열 수 있다.
 import { EXAMPLES } from './examples.js';
 import { binGuide } from './bin-guide.js';
@@ -25,7 +25,11 @@ function todayLine(plan) {
   const known = plan.filter((p) => p.kind);
   if (!known.length) return '';
   const today = known.filter((p) => p.offset === 0);
-  if (today.length === known.length) return '오늘 모두 내놓을 수 있어요.';
+  if (today.length === known.length) {
+    const times = new Set(today.map((p) => (p.anytime ? '지금 바로' : p.from)));
+    if (times.size === 1) { const t = [...times][0]; return t === '지금 바로' ? '지금 바로 모두 내놓을 수 있어요.' : `오늘 ${t}부터 모두 내놓을 수 있어요.`; }
+    return '오늘 모두 내놓을 수 있어요.';
+  }
   if (!today.length) {
     const soon = known.reduce((a, b) => (b.offset < a.offset ? b : a));
     return `오늘은 내놓는 날이 아니에요. 가장 빠른 날은 ${whenText(soon)}예요.`;
@@ -53,17 +57,23 @@ function render() {
   $('answer-today').textContent = where ? todayLine(plan) : '';
   $('answer-today').hidden = !where;
   $('answer-today').classList.toggle('wait', !!where && !plan.some((p) => p.kind && p.offset === 0));
+  // 위 한 줄에 '오늘 ○시부터 모두'가 나오면 줄마다 같은 시간을 또 쓰지 않는다
+  const sameTime = /모두 내놓을 수 있어요/.test($('answer-today').textContent) && !/^오늘 모두/.test($('answer-today').textContent);
+  const tipsOf = (cat) => g.cautions.find((c) => c.category === cat)?.items ?? [];
   $('bins').innerHTML = plan.map((p) => {
     const { bg, fg } = tagColors(p.category);
     const names = g.steps.filter((s) => s.category === p.category).map((s) => s.name).join(' · ');
-    const when = !where ? '' : p.kind
+    const when = !where || sameTime ? '' : p.kind
       ? `<span class="when ${p.offset === 0 ? 'now' : ''}">${esc(whenText(p))}</span>`
       : '<span class="when">요일 정보 없음</span>';
+    const [tip, ...more] = tipsOf(p.category); // 가장 중요한 한 줄은 바로, 나머지는 그 통의 [더 보기]로
     return `<li class="answer-bin">
       <span class="spr" aria-hidden="true">${binSvg(p.category)}</span>
       <span class="answer-bin-txt">
         <span class="bin-name" style="background:${bg};color:${fg}">${esc(p.category)}</span>
         <span class="bin-what">${esc(names)}</span>
+        ${tip ? `<span class="bin-tip">${esc(tip)}</span>` : ''}
+        ${more.length ? `<details class="bin-more"><summary>더 보기</summary><ul>${more.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
       </span>
       ${when}
     </li>`;
@@ -72,26 +82,10 @@ function render() {
     ? `<span>${esc(regionName(where))} 기준${where.region.sample ? ' <span class="demo-tag">시연용 예시</span>' : ''}</span><a class="linkbtn" href="rules.html">지역 규칙 보기</a>`
     : '<span>우리 동네를 고르면 언제 내놓을 수 있는지도 알려 줘요.</span><a class="linkbtn" href="rules.html">지역 고르기</a>';
 
-  // 2) 분리 순서 (몸통은 마지막)
-  $('steps').innerHTML = g.steps.map((s, i) => `
-    <li>
-      <span class="no" aria-hidden="true">${s.no}</span>
-      <div>
-        <p class="step-h">${esc(s.name)} ${tagHTML(s.category, esc)}</p>
-        <p>${esc(s.howTo)}</p>
-        ${!partId && i === g.steps.length - 1 && g.steps.length > 1 ? '<p class="note">몸통은 다른 부품을 다 뗀 뒤 마지막에 버려요.</p>' : ''}
-      </div>
-    </li>`).join('');
+  // 2) 부품을 골랐으면 그 통 친구가 한마디
+  $('quip').innerHTML = partId && g.part.quip ? sayHTML(g.part.category, g.part.quip, esc) : '';
+  $('quip').hidden = !$('quip').innerHTML;
 
-  // 3) 주의점: 분류마다, 그 통 친구가 한마디
-  $('cautions').innerHTML = g.cautions.map((c) => `
-    <div class="caution">
-      ${tagHTML(c.category, esc)}
-      <ul>${c.items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-    </div>`).join('')
-    + (partId && g.part.quip ? sayHTML(g.part.category, g.part.quip, esc) : '');
-
-  $('to-practice').href = `practice.html${itemUrl(index, { fromHome: opened.fromHome })}`;
   $('to-book').href = `catalog.html${itemUrl(index, { fromHome: opened.fromHome })}`;
 }
 

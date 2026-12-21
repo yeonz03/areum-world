@@ -37,7 +37,7 @@ export const TabBar: React.FC = () => (
   <nav className="tabbar" aria-label="메뉴">
     {TABS.map((t) => (
       <a key={t.label} href={t.href} className={t.current ? "on" : undefined} aria-current={t.current ? "page" : undefined}>
-        <DotIcon name={t.icon} />
+        <span className="ico"><DotIcon name={t.icon} /></span>
         {t.label}
       </a>
     ))}

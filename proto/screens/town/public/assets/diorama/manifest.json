@@ -1,0 +1,22 @@
+{
+  "buildings": {
+    "sage-gable": { "file": "sage-gable.webp", "anchorY": 0.92, "w": 56, "h": 56 },
+    "honey-dome": { "file": "honey-dome.webp", "anchorY": 0.92, "w": 60, "h": 52 },
+    "cozy-eco": { "file": "cozy-eco.webp", "anchorY": 0.92, "w": 56, "h": 52 },
+    "pastel-townhouse": { "file": "pastel-townhouse.webp", "anchorY": 0.92, "w": 56, "h": 68 },
+    "bin-station": { "file": "bin-station.webp", "anchorY": 0.92, "w": 52, "h": 44 }
+  },
+  "nature": {
+    "cloud-tree": { "file": "cloud-tree.webp", "anchorY": 0.92, "w": 36, "h": 44 },
+    "flower-bed": { "file": "flower-bed.webp", "anchorY": 0.92, "w": 32, "h": 24 }
+  },
+  "actors": {
+    "mint-frog": { "file": "mint-frog.webp", "anchorY": 0.92, "w": 32, "h": 36 },
+    "cream-fox": { "file": "cream-fox.webp", "anchorY": 0.92, "w": 36, "h": 40 },
+    "bin-blue": { "file": "bin-blue.webp", "anchorY": 0.92, "w": 28, "h": 32 },
+    "bin-green": { "file": "bin-green.webp", "anchorY": 0.92, "w": 28, "h": 32 },
+    "bin-yellow": { "file": "bin-yellow.webp", "anchorY": 0.92, "w": 28, "h": 32 },
+    "bin-red": { "file": "bin-red.webp", "anchorY": 0.92, "w": 28, "h": 32 },
+    "e-truck": { "file": "e-truck.webp", "anchorY": 0.92, "w": 52, "h": 36 }
+  }
+}

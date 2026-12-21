@@ -10,7 +10,7 @@ import {
   SEOUL_DISTRICTS,
   summarizeRecords,
 } from "@/domain/awData";
-import { computeTown8Stage } from "@/domain/jiguPetAgent";
+import { computeTownLevel } from "@/domain/townLevel";
 import { resolveRegionSpatialData } from "@/domain/localDropoff";
 import { computeEcoImpact, computeVillageGrowth } from "@/domain/villageGrowth";
 
@@ -35,7 +35,7 @@ describe("aw.records 읽기", () => {
       expect(s.disposals).toBe(0);
     }
     expect(DEMO_TOWN_LEVEL).toBe(8);
-    expect(computeTown8Stage(0).level).toBe(1);
+    expect(computeTownLevel(0).level).toBe(1);
   });
 
   it("기록 1개·품목 2개는 배출 1회이고 도감에 두 품목이 반영된다", () => {
@@ -46,7 +46,7 @@ describe("aw.records 읽기", () => {
     expect(s.categoryCounts.get("can")).toBe(1);
     expect(s.itemNames.get("pet")).toEqual(["투명 페트병"]);
     expect(s.itemNames.get("can")).toEqual(["맥주 캔"]);
-    expect(computeTown8Stage(s.disposals).level).toBe(2);
+    expect(computeTownLevel(s.disposals).level).toBe(2);
     expect(computeVillageGrowth(s.disposals).stage).toBe(2);
     expect(computeEcoImpact(s.items.map((i) => i.cat), s.disposals).completedDisposals).toBe(1);
   });
