@@ -145,3 +145,12 @@ a.ok.as-btn { display: flex; align-items: center; justify-content: center; text-
 .quick-card .caption { margin: 0; }
 .quick-card .linkbtn { align-self: flex-start; padding-left: 0; }
 #base-home + #base-pick + .linkbtn, #base-home .linkbtn { margin-top: var(--sp-3); }
+
+/* 배출 방법: 통마다 가장 중요한 주의 한 줄, 나머지는 접어 둔다 (2026-12-21) */
+.answer-bin .bin-tip { color: var(--ink); font: 300 var(--fs-small)/20px var(--f-body); }
+.more > summary { display: flex; align-items: center; min-height: 45px; cursor: pointer; font: 500 var(--fs-head)/22px var(--f-ui); list-style: none; }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::after { content: '+'; margin-left: auto; font: 700 var(--fs-button)/24px var(--f-ui); color: var(--green-t); }
+.more[open] > summary::after { content: '−'; }
+.more[open] > summary { margin-bottom: var(--sp-3); }
+.more[hidden] { display: none; }
