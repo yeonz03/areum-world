@@ -5,6 +5,11 @@
       "source": "/",
       "destination": "/proto/screens/home/",
       "permanent": false
+    },
+    {
+      "source": "/proto/screens/town/dist/icons/icon-192.png",
+      "destination": "/favicon.ico",
+      "permanent": false
     }
   ],
   "functions": {
