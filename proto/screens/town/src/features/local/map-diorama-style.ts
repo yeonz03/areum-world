@@ -4,7 +4,9 @@ import type {
   FilterSpecification,
   LineLayerSpecification,
 } from "maplibre-gl";
+import { moodTone } from "../../domain/townMood";
 import {
+  flowerEdgePattern,
   groundPixelPattern,
   parkPixelPattern,
   waterPixelPattern,
@@ -15,6 +17,9 @@ const PLINTH_M = 2.2;
 const BUILDINGS = ["cozy-bldg-base", "cozy-bldg-body", "cozy-bldg-roof"] as const;
 const BODY = ["#FFF6E5", "#FCEBC4", "#FADAD0", "#DBF2E3", "#DCEEFF", "#EBE1F7"] as const;
 const ROOF = ["#74C08A", "#EF977A", "#F2CC66", "#79B7E6", "#B89BE3", "#DF8865"] as const;
+
+// Lv.4 옥상정원: 지붕 절반 이상이 풀빛
+const GARDEN_ROOF = ["#74C08A", "#8CCB72", "#F2CC66", "#74C08A", "#5FB58A", "#8CCB72"] as const;
 
 const styleWait = new WeakMap<import("maplibre-gl").Map, () => void>();
 
@@ -56,23 +61,8 @@ function tone(colors: readonly string[]): ExpressionSpecification {
   return expr as ExpressionSpecification;
 }
 
-function desaturate(hex: string, amount: number): string {
-  if (amount <= 0) return hex;
-  const n = Number.parseInt(hex.slice(1), 16);
-  const r = (n >> 16) & 255;
-  const g = (n >> 8) & 255;
-  const b = n & 255;
-  const y = 0.299 * r + 0.587 * g + 0.114 * b;
-  const channel = (c: number) => {
-    const mixed = Math.round(c + (y - c) * amount);
-    return Math.max(0, Math.min(255, mixed)).toString(16).padStart(2, "0");
-  };
-  return `#${channel(r)}${channel(g)}${channel(b)}`.toUpperCase();
-}
-
 function forLevel(colors: readonly string[], level: TownLv): string[] {
-  const amount = ((5 - level) / 4) * 0.48;
-  return colors.map((color) => desaturate(color, amount));
+  return colors.map((color) => moodTone(color, level));
 }
 
 function paint<K extends keyof AllPaintProperties>(
@@ -128,9 +118,9 @@ function applyPattern(map: import("maplibre-gl").Map, layerId: string, image: st
 }
 
 function registerPatterns(map: import("maplibre-gl").Map, level: TownLv): void {
-  register(map, "pat-ground-pixel", groundPixelPattern());
+  register(map, "pat-ground-pixel", groundPixelPattern(level));
   register(map, "pat-park-pixel", parkPixelPattern(level));
-  register(map, "pat-water-pixel", waterPixelPattern());
+  register(map, "pat-water-pixel", waterPixelPattern(level));
 }
 
 function paintGround(map: import("maplibre-gl").Map): void {
@@ -155,15 +145,30 @@ function roadKind(id: string): "major" | "minor" | "skip" {
   return "skip";
 }
 
-function paintRoads(map: import("maplibre-gl").Map): void {
+function paintRoads(map: import("maplibre-gl").Map, level: TownLv): void {
   for (const layer of map.getStyle()?.layers ?? []) {
     if (layer.type !== "line") continue;
     const kind = roadKind(layer.id);
     if (kind === "skip") continue;
     const casing = /casing|edge|outline/.test(layer.id);
     const color = kind === "major" ? (casing ? "#F5F0E3" : "#7B8996") : casing ? "#DEC29D" : "#F4E0C2";
-    paint(map, layer.id, "line-color", color);
+    paint(map, layer.id, "line-color", kind === "major" ? color : moodTone(color, level));
   }
+}
+
+// Lv.5에는 큰길 양옆에 꽃길. 도로보다 아래에 깔아서 길은 그대로 보인다
+function addFlowerRoad(map: import("maplibre-gl").Map, level: TownLv): void {
+  const id = "town-flower-road";
+  register(map, "pat-flower-edge", flowerEdgePattern());
+  const major = map.getStyle()?.layers?.find((layer) => layer.id === "road-major-casing");
+  if (!map.getLayer(id)) {
+    if (!major || major.type !== "line") return;
+    map.addLayer({
+      ...major, id, layout: { "line-join": "round" },
+      paint: { "line-pattern": "pat-flower-edge", "line-width": ["interpolate", ["exponential", 2], ["zoom"], 15, 12, 18, 96] },
+    }, major.id);
+  }
+  visibility(map, id, level >= 5 ? "visible" : "none");
 }
 
 function centerFilter(
@@ -227,9 +232,10 @@ function restyle(map: import("maplibre-gl").Map, level: TownLv): void {
   paint(map, "cozy-bldg-body", "fill-extrusion-color", tone(forLevel(BODY, level)));
   paint(map, "cozy-bldg-roof", "fill-extrusion-base", bodyTop());
   paint(map, "cozy-bldg-roof", "fill-extrusion-height", roofTop());
-  paint(map, "cozy-bldg-roof", "fill-extrusion-color", tone(forLevel(ROOF, level)));
+  paint(map, "cozy-bldg-roof", "fill-extrusion-color", tone(forLevel(level === 4 ? GARDEN_ROOF : ROOF, level)));
   paintGround(map);
-  paintRoads(map);
+  paintRoads(map, level);
+  addFlowerRoad(map, level);
   addCenterLine(map);
   visibility(map, "cozy-flow-lines", "none");
   try {

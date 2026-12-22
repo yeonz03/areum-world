@@ -63,6 +63,7 @@ export function CleanlinessCard({ aw, region, realLevel, activeLevel, isPreviewi
             ))}
           </div>
         )}
+        {aw.disposals > 0 && <a className="btn" href="./?view=records">내 배출내역 모두 보기</a>}
       </section>
     </section>
   );
