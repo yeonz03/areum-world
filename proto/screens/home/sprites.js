@@ -195,9 +195,10 @@ const CATS = {
 
 // 엄지: 결과가 맞는지 묻는 굿/배드 버튼. 칸 색은 CSS의 --fill
 const THUMB = ["....oo...","...ofo...","...ofo...","ooofoooo.","ofoffffo.","ofofffoo.","ofoffffo.","ofofffo..","oooooo..."];
+export { BIN_LID, BIN_BODY, FACE_H, CATS as BIN_COLORS }; // 인트로 그림(intro-scene.js)이 같은 통을 그릴 때 쓴다
 export const thumb = (up) => svg(up ? THUMB : [...THUMB].reverse(), { o: OL, f: "var(--fill)" });
 export const logo = () => svg(EARTH, { o: OL, U: "#5aa9ff", G: "#5ee58a", k: OL, w: "#fff", p: "#ff9fb0" });
-const CLOUD = [
+export const CLOUD = [
   ".....WWWW.......",
   "...WWWWWWWW.WW..",
   ".WWWWWWWWWWWWWW.",
