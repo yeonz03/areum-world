@@ -55,7 +55,17 @@ a.chipbtn { display: inline-flex; align-items: center; text-decoration: none; co
 .field select:disabled { background-color: var(--cream); color: var(--sub); cursor: default; }
 .toggle { display: flex; align-items: center; gap: var(--sp-3); min-height: 45px; margin: 0 0 var(--sp-3); font: 500 var(--fs-body)/22px var(--f-ui); cursor: pointer; }
 .toggle input { width: 24px; height: 24px; margin: 0; accent-color: var(--green); }
-.rules { display: flex; flex-direction: column; gap: var(--sp-6); }
+.rules { display: flex; flex-direction: column; gap: var(--sp-4); }
+.rules[hidden] { display: none; }
+.pills { display: flex; gap: var(--sp-2); }
+.pills button { position: relative; flex: 1 1 auto; min-height: 36px; padding: 0 var(--sp-2); border: 0; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 2px var(--ol); color: var(--ink); font: 500 var(--fs-small)/20px var(--f-ui); white-space: nowrap; cursor: pointer; }
+.pills button::after { content: ''; position: absolute; inset: -5px 0; } /* 누르는 영역 46px */
+.pills [aria-selected="true"] { background: var(--green); font-weight: 700; } /* 고른 것은 가이드 메뉴와 같은 초록 */
+.pills button:focus-visible, .rule-stack .rule:focus-visible { outline: 3px solid var(--green-t); outline-offset: 3px; }
+/* 다섯 종류를 같은 자리에 겹쳐 두어, 종류를 바꿔도 아래 내용이 오르내리지 않는다 */
+.rule-stack { display: grid; }
+.rule-stack .rule { grid-area: 1 / 1; visibility: hidden; }
+.rule-stack .rule.on { visibility: visible; }
 .rule h3 { margin: 0 0 var(--sp-3); font: 700 var(--fs-button)/24px var(--f-ui); }
 .rule dl { margin: 0; display: grid; gap: var(--sp-2) var(--sp-3); }
 .rule dl.one { grid-template-columns: 72px 1fr; }

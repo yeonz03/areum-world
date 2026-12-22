@@ -5,6 +5,7 @@ import { REGIONS } from './rules-data.js';
 import { zoneRules, findZone, createGuideRegion } from './regions.js';
 import { paintSprites, binSvgKey } from './sprites.js';
 import { weekGrid } from './schedule.js';
+import { tabAfterKey } from './tabs.js';
 
 paintSprites();
 const $ = (id) => document.getElementById(id);
@@ -56,13 +57,8 @@ function render() {
     + (missing.source?.url ? ` <a class="textlink" href="${esc(missing.source.url)}" target="_blank" rel="noopener">${esc(missing.name)}청 누리집에서 보기</a>` : ' 다른 지역을 골라 주세요.');
   const showBase = base && !missing;
 
-  $('rules').innerHTML = !showBase ? '' : zoneRules(base.zone).map(({ kind, fields }) => `
-    <section class="card pbox rule" aria-label="${esc(kind.name)}">
-      <h3>${esc(kind.name)}${kind.note ? ` <span class="caption">${esc(kind.note)}</span>` : ''}</h3>
-      <dl class="one">
-        ${Object.entries(fields).map(([f, v]) => `<dt>${LABEL[f]}</dt><dd>${value(f, v)}</dd>`).join('')}
-      </dl>
-    </section>`).join('');
+  $('rules').hidden = !showBase;
+  if (showBase) showRules(zoneRules(base.zone));
 
   // 주간 달력 (기준 지역)
   $('week-box').hidden = !showBase;
@@ -87,6 +83,40 @@ function weekHTML({ days, rows }) {
         <span class="kfrom">${r.missing ? '안내 없음' : r.anytime ? '언제든' : `${esc(r.from)}~`}</span></th>
       ${r.cells.map((on, i) => `<td class="${i === 0 ? 'today' : ''}">${on ? `<span class="dot" aria-hidden="true"></span><span class="sr-only">${days[i].label} 내놓는 날</span>` : ''}</td>`).join('')}
     </tr>`).join('')}</tbody></table>`;
+}
+
+// 종류별 규칙: 다섯 종류를 늘어놓지 않고 알약 탭으로 하나씩 보여 준다
+let shownKind = 'recycle'; // 지역을 바꿔도 보던 종류를 그대로 보여 준다
+function showRules(rules) {
+  $('rules').innerHTML = `
+    <div class="pills" role="tablist" aria-label="배출 종류">${rules.map(({ kind }) => `<button type="button" role="tab" id="tab-${kind.id}" aria-controls="rule-${kind.id}">${esc(kind.short)}</button>`).join('')}</div>
+    <div class="card pbox rule-stack">${rules.map(({ kind, fields }) => `
+      <div class="rule" role="tabpanel" id="rule-${kind.id}" aria-labelledby="tab-${kind.id}" tabindex="0">
+        <h3>${esc(kind.name)}${kind.note ? ` <span class="caption">${esc(kind.note)}</span>` : ''}</h3>
+        <dl class="one">
+          ${Object.entries(fields).map(([f, v]) => `<dt>${LABEL[f]}</dt><dd>${value(f, v)}</dd>`).join('')}
+        </dl>
+      </div>`).join('')}</div>`;
+  const tabs = rules.map(({ kind }) => $(`tab-${kind.id}`));
+  const open = (at) => {
+    shownKind = rules[at].kind.id;
+    rules.forEach(({ kind }, i) => {
+      tabs[i].setAttribute('aria-selected', i === at);
+      tabs[i].tabIndex = i === at ? 0 : -1;
+      $(`rule-${kind.id}`).classList.toggle('on', i === at);
+    });
+  };
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => open(i));
+    tab.addEventListener('keydown', (e) => {
+      const to = tabAfterKey(e.key, i, tabs.length);
+      if (to === null) return;
+      e.preventDefault();
+      open(to);
+      tabs[to].focus();
+    });
+  });
+  open(rules.findIndex(({ kind }) => kind.id === shownKind));
 }
 
 function pickRegion(regionId) {
