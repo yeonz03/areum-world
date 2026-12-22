@@ -9,7 +9,7 @@
 // i=<번호>는 가이드 안에서 품목을 바꿀 때 쓴다.
 // 받침 있으면 a, 없으면 b
 import { CAUTIONS } from './bin-guide.js';
-import { tagHTML } from './sprites.js';
+import { binSvgKey, CAT_KEY, TAG_COLORS } from './sprites.js';
 
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? a : b; };
 const norm = (s) => String(s ?? '').replace(/\s+/g, '');
@@ -38,7 +38,7 @@ export function itemUrl(index, { part = null, fromHome = false } = {}) {
   return `?${q}`;
 }
 
-// 화면 위 안내: 홈에서 온 품목, 도감에 없는 품목, 시연용 예시 표시 (텍스트만 만들어 돌려준다)
+// 화면 위 안내: 홈에서 온 품목, 도감에 없는 품목 (텍스트만 만들어 돌려준다)
 export function openedNote({ fromHome, missing }, itemName, esc) {
   const lines = [];
   if (missing) lines.push(`<p><b>‘${esc(missing)}’</b>${josa(missing, '은', '는')} 아직 가이드에 없어요. 비슷한 품목을 골라 보세요.</p>`);
@@ -49,8 +49,8 @@ export function openedNote({ fromHome, missing }, itemName, esc) {
 
 // 홈의 수거통 이름 → 주의점(CAUTIONS) 분류. 없는 수거통은 null (주의점 없이)
 const BIN_TO_CAUTION = {
-  종이류: '종이', 종량제봉투: '일반쓰레기', 캔류: '캔류', 비닐류: '비닐류', 투명페트병: '플라스틱',
-  플라스틱류: '플라스틱', 스티로폼: '스티로폼', 종이팩수거함: '종이팩', 유리병: '유리병',
+  종이류: '종이', 종량제봉투: '일반쓰레기', 캔류: '캔류', 비닐류: '비닐류', 투명페트병: '투명 페트병',
+  플라스틱류: '플라스틱', 스티로폼: '스티로폼', 종이팩수거함: '종이팩', 유리병: '유리병', 고철: '고철',
 };
 export const cautionKey = (bin) => BIN_TO_CAUTION[norm(bin)] ?? null;
 
@@ -60,13 +60,18 @@ export function quickGuide({ missing, bin = null, how = null }) {
   return { item: missing, bin, how, category, cautions: category ? CAUTIONS[category] ?? [] : [] };
 }
 
-export function quickCardHTML(g, { fromHome }, esc) {
-  const rows = [
-    g.bin ? `<dt>수거통</dt><dd>${g.category ? tagHTML(g.category, esc) + ' ' : ''}${esc(g.bin)}</dd>` : '',
-    g.how ? `<dt>버리는 법</dt><dd>${esc(g.how)}</dd>` : '',
-  ].join('');
-  return `<h2 class="answer-h">${esc(g.item)}</h2>
-    ${rows ? `<dl class="quick">${rows}</dl>` : ''}
+// 전용 수거함·대형폐기물처럼 주의점 분류가 없는 통도 제 색 그림으로
+const lookOf = (g) => CAT_KEY[g.category] ?? { 대형폐기물: 'bulky', 특수규격마대: 'general' }[norm(g.bin)] ?? 'special';
+
+// 도감에 없는 품목도 배출 방법 카드와 같은 모양으로: 결론 → 내놓는 날(today, 알 때만) → 수거통과 버리는 법 → 주의할 점 → 출처(확인한 것만)
+export function quickCardHTML(g, { fromHome, today = '', wait = false, source = null }, esc) {
+  const look = lookOf(g);
+  const [bg, fg] = TAG_COLORS[look];
+  const title = g.bin ? `${g.item}${josa(g.item, '은', '는')} ${g.bin}${norm(g.bin) === '대형폐기물' ? '로' : '에'} 버려요` : g.item;
+  return `<h2 class="answer-h">${esc(title)}</h2>
+    ${today ? `<p class="answer-today${wait ? ' wait' : ''}">${esc(today)}</p>` : ''}
+    ${g.bin ? `<div class="answer-bin"><span class="spr" aria-hidden="true">${binSvgKey(look)}</span><span class="answer-bin-txt"><span class="bin-name" style="background:${bg};color:${fg}">${esc(g.bin)}</span>${g.how ? `<span class="bin-tip">${esc(g.how)}</span>` : ''}</span></div>` : ''}
     ${g.cautions.length ? `<h3 class="sec">주의할 점</h3><ul class="quick-cautions">${g.cautions.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    ${source ? `<p class="caption"><a class="srclink" href="${esc(source.url)}" target="_blank" rel="noopener">${esc(source.name)}</a> · ${esc(source.date)}</p>` : ''}
     ${fromHome ? '<a class="linkbtn" href="../home/">홈으로 돌아가기</a>' : ''}`;
 }

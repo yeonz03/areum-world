@@ -6,11 +6,11 @@
 import { SEOUL } from './seoul-data.js';
 
 export const KINDS = [
-  { id: 'recycle', name: '재활용품', note: '플라스틱·캔·유리병·종이 등' },
-  { id: 'pet', name: '투명 페트병', note: '라벨 뗀 무색 페트병' },
-  { id: 'vinyl', name: '비닐류', note: '' },
-  { id: 'general', name: '일반쓰레기', note: '종량제 봉투' },
-  { id: 'food', name: '음식물', note: '' },
+  { id: 'recycle', name: '재활용품', short: '재활용', note: '플라스틱·캔·유리병·종이 등' },
+  { id: 'pet', name: '투명 페트병', short: '페트병', note: '라벨 뗀 무색 페트병' },
+  { id: 'vinyl', name: '비닐류', short: '비닐', note: '' },
+  { id: 'general', name: '일반쓰레기', short: '일반', note: '종량제 봉투' },
+  { id: 'food', name: '음식물', short: '음식물', note: '' },
 ];
 
 const R = (place, days, time, exceptions = []) => ({ place, days, time, exceptions });

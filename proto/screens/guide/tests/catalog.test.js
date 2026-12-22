@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { EXAMPLES } from '../examples.js';
 import { ACTIONS, TAB_ORDER, tabsOf, tabOf, stepsOf, startIndex, practiceRedirect } from '../catalog-logic.js';
 
@@ -8,7 +9,7 @@ const at = (name) => EXAMPLES.find((e) => e.item === name);
 test('분류 탭은 몸통 분류 기준, 물건이 없는 분류는 뺀다', () => {
   const tabs = tabsOf(EXAMPLES);
   assert.deepEqual(Object.fromEntries(tabs.map((t) => [t.category, t.items])), {
-    플라스틱: [0, 2, 4], 비닐류: [6], 캔류: [1], 종이: [5, 8], 종이팩: [3], 유리병: [7],
+    플라스틱: [2, 4], '투명 페트병': [0], 비닐류: [6], 캔류: [1], 종이: [5, 8], 종이팩: [3], 유리병: [7],
   });
   const order = tabs.map((t) => TAB_ORDER.indexOf(t.category));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
@@ -63,4 +64,11 @@ test('홈이 넘긴 부품 단계부터, 없는 부품이면 처음부터', () =
 test('예전 분리 연습 주소는 도감으로 그대로 넘긴다', () => {
   assert.equal(practiceRedirect('?i=3&from=home'), 'catalog.html?i=3&from=home');
   assert.equal(practiceRedirect(''), 'catalog.html');
+});
+
+test('배출 방법의 부품 그림은 모든 부품에 있고, 32×32 도트다', () => {
+  for (const e of EXAMPLES) for (const p of e.parts) {
+    const png = readFileSync(new URL(`../parts/${e.img}-${p.id}.png`, import.meta.url));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [32, 32], `${e.item} ${p.name}`);
+  }
 });

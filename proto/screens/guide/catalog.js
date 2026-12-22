@@ -32,8 +32,9 @@ function url(q) {
 }
 
 function renderTabs() {
-  $('tabs').innerHTML = TABS.map((t) => `<button class="chipbtn" type="button" role="tab" data-tab="${esc(t.category)}" aria-selected="${t.category === tab}" aria-pressed="${t.category === tab}">${esc(t.category)}</button>`).join('');
+  $('tabs').innerHTML = TABS.map((t) => `<button class="pill" type="button" role="tab" data-tab="${esc(t.category)}" aria-selected="${t.category === tab}" aria-pressed="${t.category === tab}">${esc(t.category)}</button>`).join('');
 }
+
 
 function showTab(cat) {
   gen++; wake();
@@ -42,7 +43,7 @@ function showTab(cat) {
   const list = TABS.find((t) => t.category === cat).items;
   viewer.showShelf(list.map((i) => ({ item: EXAMPLES[i], index: i })));
   url({ tab: cat });
-  $('summary').textContent = `${cat}에 버리는 물건 ${list.length}가지`;
+  $('summary').textContent = `${cat}에 버리는 물건`;
   $('hint').textContent = '물건을 누르거나 돌려 보세요';
   $('playbar').hidden = $('stepbox').hidden = $('to-disposal').hidden = true;
   $('info').innerHTML = ''; $('info').hidden = true; // 물건 이름은 그림 위 이름표에 이미 있다

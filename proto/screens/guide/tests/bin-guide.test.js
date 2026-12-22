@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { binGuide, CAUTIONS } from '../bin-guide.js';
 import { EXAMPLES } from '../examples.js';
-const CATEGORIES = ['플라스틱', '비닐류', '캔류', '고철', '종이', '종이팩', '유리병', '스티로폼', '일반쓰레기', '음식물']; // 앱의 분류 목록
+const CATEGORIES = ['플라스틱', '투명 페트병', '비닐류', '캔류', '고철', '종이', '종이팩', '유리병', '스티로폼', '일반쓰레기', '음식물']; // 앱의 분류 목록
 
 const ex = (item) => EXAMPLES.find((e) => e.item === item);
 

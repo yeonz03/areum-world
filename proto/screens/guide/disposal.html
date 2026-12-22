@@ -9,16 +9,21 @@
 </head>
 <body>
 <div class="app">
-  <header class="top"><a class="back" href="index.html" aria-label="가이드로"><span class="ico" data-ico="back" data-scale="3"></span></a><h1>수거통과 배출 방법</h1></header>
+  <header class="top"><a class="back" href="index.html" id="top-back" aria-label="가이드로"><span class="ico" data-ico="back" data-scale="3"></span></a><h1>수거통과 배출 방법</h1></header>
   <main class="screen">
+    <div class="find" role="search">
+      <label class="find-box"><span class="ico" data-ico="search"></span><span class="sr-only">품목 이름으로 찾기</span><input id="find" type="search" autocomplete="off" enterkeyhint="search" placeholder="품목 이름으로 찾기 (예: 건전지)"></label>
+      <div id="found"></div>
+      <p class="sr-only" id="found-say" aria-live="polite"></p>
+    </div>
     <div class="card pbox opened" id="opened" aria-live="polite" hidden></div>
     <div>
-      <p class="caption" id="chips-cap">품목 고르기 <span class="demo-tag">시연용 예시</span></p>
+      <p class="caption" id="chips-cap">자주 버리는 것</p>
       <nav class="chips" id="chips" aria-label="품목"></nav>
     </div>
     <div data-item-only>
       <p class="caption">부품 고르기</p>
-      <div class="chips" id="parts" role="group" aria-label="부품"></div>
+      <div class="pills" id="parts" role="group" aria-label="부품"></div>
     </div>
 
     <!-- 결론 카드: 어디에(수거통) + 언제(우리 동네 규칙) 를 한 번에 -->

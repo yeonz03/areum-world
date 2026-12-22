@@ -6,8 +6,10 @@ export const ICONS = {
   house:  ['....oo....', '...oooo...', '..oo..oo..', '.oo....oo.', 'oo......oo', '.o......o.', '.o..oo..o.', '.o..oo..o.', '.oooooooo.'],
   person: ['...oooo...', '..o....o..', '..o....o..', '..o....o..', '...oooo...', '..........', '..oooooo..', '.o......o.', 'oooooooooo'],
   gear:   ['....oo....', '.oo.oo.oo.', '.oooooooo.', '..oo..oo..', 'ooo....ooo', 'ooo....ooo', '..oo..oo..', '.oooooooo.', '.oo.oo.oo.', '....oo....'],
+  pin:    ['..oooo..', '.oooooo.', 'ooo..ooo', 'ooo..ooo', '.oooooo.', '..oooo..', '...oo...', '...oo...'], // 홈과 같은 격자
   back:   ['...oo', '..oo.', '.oo..', 'oo...', '.oo..', '..oo.', '...oo'],
   check:  ['......o', '.....oo', 'o...oo.', 'oo.oo..', '.ooo...', '..o....'],
+  search: ['..oooo....', '.o....o...', 'o......o..', 'o......o..', 'o......o..', '.o....o...', '..oooooo..', '.......oo.', '........oo'],
   next:   ['.o...', '.oo..', '.ooo.', '.oooo', '.ooo.', '.oo..', '.o...'],
 };
 
