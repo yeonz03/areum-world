@@ -133,34 +133,3 @@
   color: var(--sub);
   font: 500 12px/16px var(--f);
 }
-/* 전체 배출내역 창: 목록만 따로 내려간다 */
-.record-sum { margin-bottom: 9px; }
-.record-list, .record-items { margin: 0; padding: 0; list-style: none; }
-.record-list {
-  max-height: calc(88dvh - 168px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
-  border: 2px solid var(--ol);
-}
-.record-list > li + li { border-top: 2px solid var(--ol); }
-.record-row, .record-items li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 60px;
-  padding: 6px 12px;
-  text-align: left;
-  font: 500 13px/20px var(--f);
-}
-.record-row { border: 0; background: var(--paper); color: inherit; cursor: pointer; }
-.record-row:focus-visible { outline-offset: -3px; }
-.record-items { background: var(--cream); }
-.record-items li + li, .record-items li:first-child { border-top: 2px solid var(--cream-2); }
-.record-thumb { display: grid; place-items: center; flex: none; width: 36px; height: 36px; background: #f4ecdb; }
-.record-thumb svg { display: block; width: 24px; height: 24px; }
-.record-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.record-name strong { display: block; font: 700 15px/22px var(--f); }
-.record-name small { color: var(--sub); }
-.record-more { flex: none; color: var(--green-t); }
