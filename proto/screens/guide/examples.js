@@ -1,10 +1,11 @@
 // 자주 버리는 물건 9가지: 부품까지 나눠 정리한 자료. 입체 도감(G1)과 배출 방법(G3)이 함께 쓴다.
+// img: 부품 그림 이름. parts/<img>-<부품id>.png (32×32 도트. 떼어 내는 부품은 흐린 본체 위에 그려 어디 있던 것인지 보인다)
 // action: 분해 동작 (catalog-logic.js ACTIONS). keep = 떼지 않고 몸통과 함께 버린다
 const P = (id, name, material, category, role, color, howTo, quip = '', action = 'drop') => ({ id, name, material, category, role, color, howTo, quip, action });
 
 export const EXAMPLES = [
   {
-    item: '투명 페트병', fill: 'water', shape: 'bottle', color: '#cfe8f3',
+    item: '투명 페트병', img: 'pet', fill: 'water', shape: 'bottle', color: '#cfe8f3',
     summary: '몸통·뚜껑은 투명 페트병함, 라벨만 떼서 비닐류로.',
     parts: [
       P('body', '몸통', 'PET 투명', '투명 페트병', 'body', '#cfe8f3', '내용물을 비우고 헹군 뒤 뚜껑을 열고 눕혀서 납작하게 밟고, 뚜껑을 다시 닫아 투명 페트병 전용함에.', '납작하게 밟아서 줘! 그래야 많이 들어가.', 'crush'),
@@ -13,14 +14,14 @@ export const EXAMPLES = [
     ],
   },
   {
-    item: '음료 캔', fill: 'drink', shape: 'can', color: '#d62828',
+    item: '음료 캔', img: 'can', fill: 'drink', shape: 'can', color: '#d62828',
     summary: '내용물 비우고 헹궈서 캔류로.',
     parts: [
       P('body', '캔', '알루미늄', '캔류', 'body', '#d62828', '헹군 뒤 가능하면 납작하게 눌러 캔류로. 따개는 떼지 말고 그대로 함께.', '캔 안에 꽁초는 넣지 마. 진심이야.', 'crush'),
     ],
   },
   {
-    item: '테이크아웃 아이스 커피', fill: 'ice', shape: 'cup', color: '#e8f4f8',
+    item: '테이크아웃 아이스 커피', img: 'coffee', fill: 'ice', shape: 'cup', color: '#e8f4f8',
     summary: '컵·뚜껑은 플라스틱, 빨대는 일반쓰레기, 홀더는 종이.',
     parts: [
       P('body', '컵', 'PET 투명', '플라스틱', 'body', '#e8f4f8', '얼음·음료를 버리고 헹궈서 플라스틱으로.', '남은 얼음은 싱크대에 먼저 버리고 와~'),
@@ -30,7 +31,7 @@ export const EXAMPLES = [
     ],
   },
   {
-    item: '흰 우유팩', fill: 'milk', shape: 'box', color: '#f4f4f0',
+    item: '흰 우유팩', img: 'milk', fill: 'milk', shape: 'box', color: '#f4f4f0',
     summary: '헹궈서 펼친 뒤 종이팩 전용함에. 일반 종이와 섞지 마세요.',
     parts: [
       P('body', '팩', '종이팩 (PE 코팅)', '종이팩', 'body', '#f4f4f0', '헹궈 말린 뒤 펼쳐서 종이팩 전용함에.', '우유팩은 나한테만! 휴지로 다시 태어나.', 'flatten'),
@@ -38,7 +39,7 @@ export const EXAMPLES = [
     ],
   },
   {
-    item: '배달 음식 용기', shape: 'container', color: '#f2f2f2',
+    item: '배달 음식 용기', img: 'delivery', shape: 'container', color: '#f2f2f2',
     summary: '용기·뚜껑은 씻어서 플라스틱, 영수증 스티커는 일반쓰레기.',
     parts: [
       P('body', '용기', 'PP', '플라스틱', 'body', '#f2f2f2', '양념을 씻어내고 플라스틱으로. 안 지워지면 일반쓰레기.', '양념 씻어서 줘. 빨갛게 배면 못 받아.'),
@@ -47,7 +48,7 @@ export const EXAMPLES = [
     ],
   },
   {
-    item: '택배 상자', shape: 'box', color: '#c49a6c',
+    item: '택배 상자', img: 'parcel', shape: 'box', color: '#c49a6c',
     summary: '테이프·송장 떼고 펼쳐서 종이로.',
     parts: [
       P('body', '상자', '골판지', '종이', 'body', '#c49a6c', '접어서 납작하게 펼쳐 종이로.', '상자는 테이프 떼고 납작하게 펴 줘.', 'flatten'),
@@ -56,14 +57,14 @@ export const EXAMPLES = [
     ],
   },
   {
-    item: '과자 봉지', shape: 'pouch', color: '#d8262f',
+    item: '과자 봉지', img: 'snack', shape: 'pouch', color: '#d8262f',
     summary: '부스러기 털고 비닐류로.',
     parts: [
       P('body', '봉지', 'OTHER (복합재질)', '비닐류', 'body', '#d8262f', '부스러기를 털고 비닐류로. 은박이어도 비닐류예요.', '은색 봉지도 내 담당이야!'),
     ],
   },
   {
-    item: '소주병', fill: 'drink', shape: 'bottle', color: '#3a9d5d',
+    item: '소주병', img: 'soju', fill: 'drink', shape: 'bottle', color: '#3a9d5d',
     summary: '병은 유리병, 뚜껑은 고철. 깨끗하면 빈용기보증금 환불 가능.',
     parts: [
       P('body', '병', '유리', '유리병', 'body', '#3a9d5d', '헹궈서 유리병으로. 마트에 가져가면 보증금 환불.', '소주병은 마트 가면 100원 돌려받아!'),
@@ -72,7 +73,7 @@ export const EXAMPLES = [
     ],
   },
   {
-    item: '컵라면 용기', fill: 'soup', shape: 'cup', color: '#f6efe3',
+    item: '컵라면 용기', img: 'ramen', fill: 'soup', shape: 'cup', color: '#f6efe3',
     summary: '국물 버리고 헹궈서 재질 표시대로. 빨간 국물 배면 일반쓰레기.',
     parts: [
       P('body', '용기', '종이 (PE 코팅)', '종이', 'body', '#f6efe3', '국물을 비우고 헹궈서 종이로. 얼룩이 심하면 일반쓰레기.', '국물 자국 심하면 나도 못 받아.'),

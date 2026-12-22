@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { EXAMPLES } from '../examples.js';
 import { ACTIONS, TAB_ORDER, tabsOf, tabOf, stepsOf, startIndex, practiceRedirect } from '../catalog-logic.js';
 
@@ -63,4 +64,11 @@ test('홈이 넘긴 부품 단계부터, 없는 부품이면 처음부터', () =
 test('예전 분리 연습 주소는 도감으로 그대로 넘긴다', () => {
   assert.equal(practiceRedirect('?i=3&from=home'), 'catalog.html?i=3&from=home');
   assert.equal(practiceRedirect(''), 'catalog.html');
+});
+
+test('배출 방법의 부품 그림은 모든 부품에 있고, 32×32 도트다', () => {
+  for (const e of EXAMPLES) for (const p of e.parts) {
+    const png = readFileSync(new URL(`../parts/${e.img}-${p.id}.png`, import.meta.url));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [32, 32], `${e.item} ${p.name}`);
+  }
 });

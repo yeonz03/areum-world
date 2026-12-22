@@ -95,7 +95,7 @@ a.ok.as-btn { display: flex; align-items: center; justify-content: center; text-
 .answer-h { margin: 0; font: 700 var(--fs-title)/30px var(--f-ui); }
 .answer-today { margin: 0; padding: var(--sp-2) var(--sp-3); background: var(--green-l); color: var(--ink); font: 500 var(--fs-head)/22px var(--f-ui); } /* 초록 바탕 위 글자는 잉크 */
 .answer-bins { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
-.answer-bin { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: var(--sp-3); padding-bottom: var(--sp-3); border-bottom: 3px dotted var(--cream-2); }
+.answer-bin { display: flex; flex-direction: column; gap: var(--sp-3); padding-bottom: var(--sp-4); border-bottom: 3px dotted var(--cream-2); }
 .answer-bin:last-child { border-bottom: 0; padding-bottom: 0; }
 .answer-bin .spr { width: 48px; height: 54px; }
 .answer-bin .face-n { display: none; }
@@ -151,16 +151,8 @@ a.ok.as-btn { display: flex; align-items: center; justify-content: center; text-
 
 /* 배출 방법: 통마다 가장 중요한 주의 한 줄, 나머지는 접어 둔다 (2026-12-21) */
 .answer-bin .bin-tip { color: var(--ink); font: 300 var(--fs-small)/20px var(--f-body); }
-.bin-more { margin-top: var(--sp-1); }
-.bin-more > summary { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 44px; cursor: pointer; color: var(--green-t); font: 500 var(--fs-small)/20px var(--f-ui); list-style: none; }
-.bin-more > summary::-webkit-details-marker { display: none; }
-.bin-more > summary::after { content: '+'; font-weight: 700; }
-.bin-more[open] > summary::after { content: '−'; }
-.bin-more[open] > summary { min-height: 30px; }
-.bin-more ul { margin: 0; padding-left: var(--sp-6); font: 300 var(--fs-small)/20px var(--f-body); }
-.bin-more li { margin: var(--sp-1) 0; }
 #quip[hidden] { display: none; }
-.answer-bin > .spr, .answer-bin > .when { align-self: start; } /* 더 보기를 펼쳐도 통 그림이 위에 머문다 */
+.answer-bin > .spr, .answer-bin > .when { align-self: start; }
 
 /* 배출 방법: 품목 이름으로 찾기 (2026-12-22) */
 .find { display: flex; flex-direction: column; gap: var(--sp-3); }
@@ -181,3 +173,15 @@ a.ok.as-btn { display: flex; align-items: center; justify-content: center; text-
 .find-more { margin: var(--sp-4) 0 0; }
 .find-none { margin-top: var(--sp-2); }
 .find-none p { margin: 0 0 var(--sp-4); }
+
+/* 배출 방법: 부품마다 도트 그림과 설명, 그 통의 공통 주의점은 참고 칸에 (2026-12-22) */
+.bin-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.bin-head .when { max-width: none; }
+.part-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.part-list li { display: flex; align-items: center; gap: var(--sp-4); }
+.part-list img { flex: none; width: 96px; height: 96px; image-rendering: pixelated; } /* 32칸 × 3px: 쓰레기통 그림과 같은 칸 크기 */
+.part-list p { margin: 0; font: 300 var(--fs-small)/20px var(--f-body); }
+.part-list p b { display: block; font: 700 var(--fs-head)/22px var(--f-ui); }
+.bin-note { margin: 0; padding: var(--sp-3) var(--sp-4); background: #f2f2f4; color: #5d596e; font: 300 var(--fs-caption)/18px var(--f-body); }
+.bin-note b { display: block; font: 700 var(--fs-caption)/18px var(--f-ui); }
+.quick-card .answer-bin { display: grid; grid-template-columns: 48px 1fr; }

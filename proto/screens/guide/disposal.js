@@ -3,7 +3,7 @@
 import { EXAMPLES } from './examples.js';
 import { binGuide } from './bin-guide.js';
 import { openItem, itemUrl, openedNote, quickGuide, quickCardHTML } from './handoff.js';
-import { paintSprites, sayHTML, tagHTML, binSvg, tagColors } from './sprites.js';
+import { paintSprites, sayHTML, tagColors } from './sprites.js';
 import { REGIONS } from './rules-data.js';
 import { findZone, createGuideRegion } from './regions.js';
 import { binPlan, todayLine, whenText } from './schedule.js';
@@ -51,20 +51,15 @@ function render() {
   const tipsOf = (cat) => g.cautions.find((c) => c.category === cat)?.items ?? [];
   $('bins').innerHTML = plan.map((p) => {
     const { bg, fg } = tagColors(p.category);
-    const names = g.steps.filter((s) => s.category === p.category).map((s) => s.name).join(' · ');
+    const mine = item.parts.filter((s) => g.steps.some((x) => x.id === s.id) && s.category === p.category); // 이 통에 버릴 부품 (위쪽 [부품 고르기]와 같은 순서)
     const when = !where || saysTime ? '' : p.kind
       ? `<span class="when ${p.offset === 0 ? 'now' : ''}">${esc(whenText(p))}</span>`
       : '<span class="when">요일 정보 없음</span>';
-    const [tip, ...more] = tipsOf(p.category); // 가장 중요한 한 줄은 바로, 나머지는 그 통의 [더 보기]로
+    const tips = tipsOf(p.category); // 통마다 같은 주의점은 아래에 참고로 적는다
     return `<li class="answer-bin">
-      <span class="spr" aria-hidden="true">${binSvg(p.category)}</span>
-      <span class="answer-bin-txt">
-        <span class="bin-name" style="background:${bg};color:${fg}">${esc(p.category)}</span>
-        <span class="bin-what">${esc(names)}</span>
-        ${tip ? `<span class="bin-tip">${esc(tip)}</span>` : ''}
-        ${more.length ? `<details class="bin-more"><summary>더 보기</summary><ul>${more.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
-      </span>
-      ${when}
+      <div class="bin-head"><span class="bin-name" style="background:${bg};color:${fg}">${esc(p.category)}</span>${when}</div>
+      <ul class="part-list">${mine.map((s) => `<li><img src="parts/${item.img}-${esc(s.id)}.png" width="96" height="96" alt=""><p><b>${esc(s.name)}</b>${esc(s.howTo)}</p></li>`).join('')}</ul>
+      ${tips.length ? `<p class="bin-note"><b>${esc(p.category)} 버릴 때 참고</b>${tips.map(esc).join(' ')}</p>` : ''}
     </li>`;
   }).join('');
   $('answer-region').innerHTML = where
@@ -128,3 +123,4 @@ if (opened.missing) {
   $('opened').hidden = !$('opened').innerHTML;
   render();
 }
+document.fonts?.ready.then(() => centerChip($('chips'))); // 글꼴이 늦게 들어와 칩 너비가 바뀌면 다시 맞춘다
