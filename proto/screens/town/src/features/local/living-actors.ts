@@ -188,10 +188,10 @@ function lineFor(sprite: SpriteKind): string {
     case "spark":
       return "";
     case "bin":
-      if (sprite.color === "blue") return "플라스틱은 파란 통.";
-      if (sprite.color === "green") return "유리는 초록 통이야.";
-      if (sprite.color === "yellow") return "캔은 노란 통이야.";
-      return "쓰레기는 빨간 통.";
+      if (sprite.color === "blue") return "플라스틱은 비우고 헹궈 줘.";
+      if (sprite.color === "green") return "유리병은 깨끗이 헹궈 줘.";
+      if (sprite.color === "yellow") return "캔은 헹궈서 버려 줘.";
+      return "일반쓰레기는 종량제 봉투에.";
     default: {
       const unreachable: never = sprite;
       return unreachable;
