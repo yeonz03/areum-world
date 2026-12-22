@@ -23,14 +23,14 @@ const splashHTML = () => {
   const glyphs = TITLE.map((l, row) => l.glyphs.map((d) => `<g transform="translate(${((W - l.width) / 2).toFixed(1)} ${77 + row * 111})"><path style="--i:${n++}" d="${d}"/></g>`).join('')).join('');
   return `<div class="brand"><svg class="name" viewBox="0 0 ${W} 206" role="img" aria-label="아름다운 세상">${glyphs}</svg><p class="motto"><span class="sr-only">버리기 전에 찍어 보세요</span>${line('버리기 전에 찍어 보세요', 2)}</p></div>`;
 };
-const stepHTML = (i, name) => {
+export const stepHTML = (i, name) => {
   const s = STEPS[i], head = `<h2 id="introTitle" tabindex="-1"><span class="sr-only">${s.title.join(' ')}</span>${s.title.map((l) => line(l, 3)).join('')}</h2>`;
   if (!i) return `<form class="say" id="introName" novalidate>${head}<div class="field"><input name="name" maxlength="${NAME_MAX}" autocomplete="nickname" enterkeyhint="next" placeholder="이름이나 별명을 입력해주세요" aria-labelledby="introTitle" aria-describedby="introTip" value="${esc(name)}"></div><p id="introTip" role="status"></p></form>
     <div class="foot2 solo"><button class="btn-big" type="submit" form="introName">다음</button></div>`;
   const last = i === STEPS.length - 1;
-  return `<div class="say">${head}<p>${textOf(s, name)}</p></div><div class="foot2">${last
-    ? '<button class="btn-big" type="button" data-step="region">동네 고르고 시작하기</button><button class="plain" type="button" data-step="home">먼저 둘러보기</button>'
-    : '<button class="btn-big" type="button" data-step="next">다음</button><button class="plain" type="button" data-step="home">건너뛰기</button>'}</div>`;
+  return `<div class="say">${head}<p>${textOf(s, name)}</p></div><div class="foot2${last ? ' solo' : ''}">${last
+    ? '<button class="btn-big" type="button" data-step="region">동네 고르고 시작하기</button>'
+    : '<button class="btn-big" type="button" data-step="next">다음</button><button class="plain" type="button" data-step="region">건너뛰기</button>'}</div>`;
 };
 
 // 끝나면 'region'(동네 고르기) 또는 'home'을 돌려준다. 띄울 것이 없으면 null

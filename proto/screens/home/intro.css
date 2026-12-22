@@ -17,7 +17,7 @@
 .say .field { margin: 21px 12px 0; padding: 0; } .say .field input { padding: 0 6px; text-align: center; font-weight: 700; font-size: 18px; } .say .field input:focus::placeholder { color: transparent; /* 가운데 커서와 겹치지 않게 */ } .say .field input::placeholder { color: var(--sub); font-weight: 300; font-size: 16px; }
 .say .field + p { margin-top: 15px; font-size: 15px; }
 .foot2 { position: absolute; inset: auto 24px calc(15px + env(safe-area-inset-bottom)); }
-/* 버튼이 하나뿐인 이름 단계에서도 [다음]은 다른 단계와 같은 자리에 둔다 */
+/* 버튼이 하나뿐인 단계에서도 큰 버튼은 다른 단계와 같은 자리에 둔다 */
 .foot2.solo { bottom: calc(71px + env(safe-area-inset-bottom)); }
 .foot2 .plain { display: block; min-height: 44px; margin: 12px auto 0; padding: 0 18px; background: var(--paper); font-weight: 700; box-shadow: var(--line); }
 /* 가운데에서 구멍이 커지며 홈이 나온다 */

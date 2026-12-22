@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { STEPS, saveName, textOf } from '../intro.js';
+import { STEPS, saveName, textOf, stepHTML } from '../intro.js';
 import { LINES, TITLE } from '../intro-type.js';
 import { layout } from '../intro-layout.js';
 import { readProfile } from '../../settings/profile.js';
@@ -49,6 +49,10 @@ test('소개 문구는 적은 이름을 부른다', () => {
   assert.equal(textOf(STEPS[1], '연재'), '연재님이 헷갈리는 쓰레기를 찍으면 어느 통에 버릴지 바로 보여요.');
   assert.equal(textOf(STEPS[3], '연재'), '연재님이 분리수거를 할 때마다 우리 동네에 나무가 한 그루씩 늘어나요.');
   assert.match(textOf(STEPS[1], '<b>'), /^&lt;b&gt;님이/);
+});
+test('인트로는 어느 버튼으로 끝내도 동네 고르기로 이어진다', () => {
+  const goes = (i) => [...stepHTML(i, '연재').matchAll(/data-step="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual(STEPS.map((_, i) => goes(i)), [[], ['next', 'region'], ['next', 'region'], ['region']]); // 이름 단계는 적어야 넘어간다
 });
 test('제목은 정한 문구 그대로이고, 줄마다 그림으로 넣은 글자가 있다', () => {
   assert.deepEqual(STEPS.map((s) => s.title.join(' ')), ['어떻게 부를까요?', '사진을 찍으면 알려줘요', '내놓는 날을 챙겨요', '우리 동네가 자라요']);
