@@ -8,7 +8,7 @@ export const STEPS = [
   { title: ['어떻게 부를까요?'] },
   { title: ['사진을 찍으면', '알려줘요'], text: (name) => `${name}님이 헷갈리는 쓰레기를 찍으면 어느 통에 버릴지 바로 보여요.` },
   { title: ['내놓는 날을 챙겨요'], text: () => '우리 동네 배출 요일과 시간을 한눈에 보여 줘요.' },
-  { title: ['우리 동네가 자라요'], text: (name) => `${name}님이 버릴 때마다 우리 동네에 나무가 한 그루씩 늘어나요.` },
+  { title: ['우리 동네가 자라요'], text: (name) => `${name}님이 분리수거를 할 때마다 우리 동네에 나무가 한 그루씩 늘어나요.` },
 ];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const textOf = (step, name) => step.text(esc(name));
@@ -25,7 +25,7 @@ const splashHTML = () => {
 };
 const stepHTML = (i, name) => {
   const s = STEPS[i], head = `<h2 id="introTitle" tabindex="-1"><span class="sr-only">${s.title.join(' ')}</span>${s.title.map((l) => line(l, 3)).join('')}</h2>`;
-  if (!i) return `<form class="say" id="introName" novalidate>${head}<div class="field"><input name="name" maxlength="${NAME_MAX}" autocomplete="nickname" enterkeyhint="next" placeholder="이름이나 별명" aria-labelledby="introTitle" aria-describedby="introTip" value="${esc(name)}"></div><p id="introTip" role="status"></p></form>
+  if (!i) return `<form class="say" id="introName" novalidate>${head}<div class="field"><input name="name" maxlength="${NAME_MAX}" autocomplete="nickname" enterkeyhint="next" placeholder="이름이나 별명을 입력해주세요" aria-labelledby="introTitle" aria-describedby="introTip" value="${esc(name)}"></div><p id="introTip" role="status"></p></form>
     <div class="foot2 solo"><button class="btn-big" type="submit" form="introName">다음</button></div>`;
   const last = i === STEPS.length - 1;
   return `<div class="say">${head}<p>${textOf(s, name)}</p></div><div class="foot2">${last
@@ -78,7 +78,7 @@ export function welcome(el, app) {
     el.addEventListener('submit', (e) => {
       e.preventDefault();
       const input = e.target.elements.name, saved = saveName(localStorage, input.value);
-      if (saved) { name = saved; show(1); } else { ui.querySelector('#introTip').textContent = '이름을 적어 주세요'; input.focus(); }
+      if (saved) { name = saved; show(1); } else { ui.querySelector('#introTip').textContent = '한 글자 이상 입력해주세요'; input.focus(); }
     });
   });
 }
