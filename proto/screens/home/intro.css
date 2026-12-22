@@ -14,7 +14,7 @@
 .intro h2:focus { outline: none; }
 .say h2 { display: grid; place-items: center; gap: 9px; padding: 8px 0 7px; margin: 0 -12px; fill: currentColor; }
 .say p { max-width: 300px; margin: 9px auto 0; font-size: 16px; line-height: 26px; text-wrap: balance; }
-.say .field { margin: 21px 12px 0; padding: 0; } .say .field input { text-align: center; font-weight: 700; font-size: 18px; } .say .field input::placeholder { color: var(--sub); font-weight: 300; font-size: 16px; }
+.say .field { margin: 21px 12px 0; padding: 0; } .say .field input { padding: 0 6px; text-align: center; font-weight: 700; font-size: 18px; } .say .field input:focus::placeholder { color: transparent; /* 가운데 커서와 겹치지 않게 */ } .say .field input::placeholder { color: var(--sub); font-weight: 300; font-size: 16px; }
 .say .field + p { margin-top: 15px; font-size: 15px; }
 .foot2 { position: absolute; inset: auto 24px calc(15px + env(safe-area-inset-bottom)); }
 /* 버튼이 하나뿐인 이름 단계에서도 [다음]은 다른 단계와 같은 자리에 둔다 */
