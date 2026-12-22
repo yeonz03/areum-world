@@ -32,10 +32,7 @@ function url(q) {
 }
 
 function renderTabs() {
-  $('tabs').innerHTML = TABS.map((t) => `<button class="chipbtn" type="button" role="tab" data-tab="${esc(t.category)}" aria-selected="${t.category === tab}" aria-pressed="${t.category === tab}">${esc(t.category)}</button>`).join('');
-  // 고른 분류가 옆으로 밀려나 있으면 보이는 자리로 (세로 스크롤은 건드리지 않는다)
-  const nav = $('tabs'), on = nav.querySelector('[aria-pressed="true"]');
-  if (on) nav.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - nav.getBoundingClientRect().left - nav.clientWidth / 2;
+  $('tabs').innerHTML = TABS.map((t) => `<button class="pill" type="button" role="tab" data-tab="${esc(t.category)}" aria-selected="${t.category === tab}" aria-pressed="${t.category === tab}">${esc(t.category)}</button>`).join('');
 }
 
 

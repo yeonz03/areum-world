@@ -35,8 +35,8 @@ function render() {
 
   document.querySelectorAll('#chips button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.i) === index)));
   centerChip($('chips'));
-  $('parts').innerHTML = [`<button class="chipbtn" type="button" data-part="" aria-pressed="${!partId}">품목 전체</button>`,
-    ...item.parts.map((p) => `<button class="chipbtn" type="button" data-part="${esc(p.id)}" aria-pressed="${p.id === partId}">${esc(p.name)}</button>`)].join('');
+  $('parts').innerHTML = [`<button class="pill" type="button" data-part="" aria-pressed="${!partId}">품목 전체</button>`,
+    ...item.parts.map((p) => `<button class="pill" type="button" data-part="${esc(p.id)}" aria-pressed="${p.id === partId}">${esc(p.name)}</button>`)].join('');
 
   // 1) 결론 카드: 어디에 + 언제
   const subject = g.part ? g.part.name : item.item;
@@ -92,7 +92,7 @@ function showFound() {
 $('find').addEventListener('input', showFound);
 $('find').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && hits.length) location.href = hits[0].url; });
 
-$('chips').innerHTML = EXAMPLES.map((e, i) => `<button class="chipbtn" type="button" data-i="${i}">${esc(e.item)}</button>`).join('');
+$('chips').innerHTML = EXAMPLES.map((e, i) => `<button class="pill" type="button" data-i="${i}">${esc(e.item)}</button>`).join('');
 $('chips').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { index = Number(b.dataset.i); partId = null; showItem(); render(); } });
 $('parts').addEventListener('click', (e) => { const b = e.target.closest('[data-part]'); if (b) { partId = b.dataset.part || null; render(); } });
 

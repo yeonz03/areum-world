@@ -100,7 +100,7 @@ function weekHTML({ days, rows }) {
 let shownKind = 'recycle'; // 지역을 바꿔도 보던 종류를 그대로 보여 준다
 function showRules(rules) {
   $('rules').innerHTML = `
-    <div class="pills" role="tablist" aria-label="배출 종류">${rules.map(({ kind }) => `<button type="button" role="tab" id="tab-${kind.id}" aria-controls="rule-${kind.id}">${esc(kind.short)}</button>`).join('')}</div>
+    <div class="pills fit" role="tablist" aria-label="배출 종류">${rules.map(({ kind }) => `<button class="pill" type="button" role="tab" id="tab-${kind.id}" aria-controls="rule-${kind.id}">${esc(kind.short)}</button>`).join('')}</div>
     <div class="card pbox rule-stack">${rules.map(({ kind, fields }) => `
       <div class="rule" role="tabpanel" id="rule-${kind.id}" aria-labelledby="tab-${kind.id}" tabindex="0">
         <h3>${esc(kind.name)}${kind.note ? ` <span class="caption">${esc(kind.note)}</span>` : ''}</h3>

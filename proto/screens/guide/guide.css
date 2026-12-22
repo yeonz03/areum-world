@@ -11,10 +11,18 @@
 .bin-tag { padding: var(--sp-1) var(--sp-2); font: 700 var(--fs-caption)/16px var(--f-ui); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .2); white-space: nowrap; }
 
 /* 도감(G1): 가이드 첫 화면. 위쪽 메뉴 → 분류 탭 → 선반 → 분해 */
-a.chipbtn { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
-.g-menu { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; }
-.g-menu .chipbtn { justify-content: center; min-height: 48px; padding: var(--sp-2); font: 500 var(--fs-head)/22px var(--f-ui); letter-spacing: -.4px; white-space: nowrap; }
-.g-menu a[aria-current="page"] { background: var(--green); color: var(--ink); font-weight: 700; box-shadow: 0 -2px 0 var(--ol), 0 2px 0 var(--ol), -2px 0 0 var(--ol), 2px 0 0 var(--ol), inset 0 -3px 0 var(--green-d); }
+/* 위쪽 메뉴: 상자 하나를 세 칸으로 나눈 이어진 칸. 네 귀퉁이는 3px 도트 계단이다.
+   clip-path로 바깥 모양을 자르고, 같은 모양의 외곽선 그림(색은 --ol)을 ::after로 위에 얹는다 */
+.g-menu {
+  position: relative; display: grid; grid-template-columns: repeat(3, 1fr); margin: calc(-1 * var(--px)); padding: var(--px); background: #fff;
+  clip-path: polygon(calc(100% - 12px) 0, calc(100% - 12px) 3px, calc(100% - 6px) 3px, calc(100% - 6px) 6px, calc(100% - 3px) 6px, calc(100% - 3px) 12px, 100% 12px, 100% calc(100% - 12px), calc(100% - 3px) calc(100% - 12px), calc(100% - 3px) calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) calc(100% - 3px), calc(100% - 12px) calc(100% - 3px), calc(100% - 12px) 100%, 12px 100%, 12px calc(100% - 3px), 6px calc(100% - 3px), 6px calc(100% - 6px), 3px calc(100% - 6px), 3px calc(100% - 12px), 0 calc(100% - 12px), 0 12px, 3px 12px, 3px 6px, 6px 6px, 6px 3px, 12px 3px, 12px 0);
+}
+.g-menu::after { content: ''; position: absolute; inset: 0; border: 12px solid transparent; border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 10 10' shape-rendering='crispEdges'%3E%3Cpath fill='%232b2b3a' fill-rule='evenodd' d='M4 0h2v1H4zM2 1h6v1H2zM1 2h8v1H1zM1 3h8v1H1zM0 4h10v1H0zM0 5h10v1H0zM1 6h8v1H1zM1 7h8v1H1zM2 8h6v1H2zM4 9h2v1H4zM4 1h2v1H4zM2 2h6v1H2zM2 3h6v1H2zM1 4h8v1H1zM1 5h8v1H1zM2 6h6v1H2zM2 7h6v1H2zM4 8h2v1H4z'/%3E%3C/svg%3E") 12 / 12px; pointer-events: none; }
+.g-menu a { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: var(--sp-2); color: inherit; font: 500 var(--fs-head)/22px var(--f-ui); letter-spacing: -.4px; text-decoration: none; white-space: nowrap; }
+.g-menu a + a { border-left: var(--px) solid var(--ol); }
+.g-menu a:active { background: var(--green-l); }
+.g-menu a[aria-current="page"] { background: var(--green); font-weight: 700; }
+.g-menu a:focus-visible { outline: 3px solid var(--ol); outline-offset: -9px; } /* 바깥은 잘리므로 칸 안쪽에 */
 .playbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); }
 .playbar[hidden], .stepbox[hidden] { display: none; }
 .shelf-caps { position: absolute; left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-3); display: flex; justify-content: space-between; gap: var(--sp-2); }
@@ -57,11 +65,7 @@ a.chipbtn { display: inline-flex; align-items: center; text-decoration: none; co
 .toggle input { width: 24px; height: 24px; margin: 0; accent-color: var(--green); }
 .rules { display: flex; flex-direction: column; gap: var(--sp-4); }
 .rules[hidden] { display: none; }
-.pills { display: flex; gap: var(--sp-2); }
-.pills button { position: relative; flex: 1 1 auto; min-height: 36px; padding: 0 var(--sp-2); border: 0; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 2px var(--ol); color: var(--ink); font: 500 var(--fs-small)/20px var(--f-ui); white-space: nowrap; cursor: pointer; }
-.pills button::after { content: ''; position: absolute; inset: -5px 0; } /* 누르는 영역 46px */
-.pills [aria-selected="true"] { background: var(--green); font-weight: 700; } /* 고른 것은 가이드 메뉴와 같은 초록 */
-.pills button:focus-visible, .rule-stack .rule:focus-visible { outline: 3px solid var(--green-t); outline-offset: 3px; }
+.rule-stack .rule:focus-visible { outline: 3px solid var(--green-t); outline-offset: 3px; }
 /* 다섯 종류를 같은 자리에 겹쳐 두어, 종류를 바꿔도 아래 내용이 오르내리지 않는다 */
 .rule-stack { display: grid; }
 .rule-stack .rule { grid-area: 1 / 1; visibility: hidden; }
@@ -106,7 +110,6 @@ a.ok.as-btn { display: flex; align-items: center; justify-content: center; text-
 .steps-now { display: flex; flex-direction: column; gap: var(--sp-2); }
 .next-step { margin: 0; display: flex; align-items: center; gap: var(--sp-2); font: 300 var(--fs-small)/20px var(--f-body); color: var(--sub); }
 .next-step:empty { display: none; }
-.chips .chipbtn { min-width: 45px; } /* 누르는 영역 최소 44×44 (PRD 3.2) */
 
 /* G3 결론 카드: 어디에 + 언제 */
 .answer { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); background: var(--paper); }

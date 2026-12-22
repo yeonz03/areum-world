@@ -17,15 +17,15 @@
 <div class="app">
   <header class="top"><span class="logo spr" data-sprite="logo" aria-hidden="true"></span><h1>가이드</h1></header>
   <main class="screen">
-    <nav class="chips g-menu" aria-label="가이드 메뉴">
-      <a class="chipbtn" href="catalog.html" aria-current="page">입체 도감</a>
-      <a class="chipbtn" id="menu-disposal" href="disposal.html">배출 방법</a>
-      <a class="chipbtn" href="rules.html">우리 동네 규칙</a>
+    <nav class="g-menu" aria-label="가이드 메뉴">
+      <a href="catalog.html" aria-current="page">입체 도감</a>
+      <a id="menu-disposal" href="disposal.html">배출 방법</a>
+      <a href="rules.html">우리 동네 규칙</a>
     </nav>
     <div class="card pbox opened" id="opened" aria-live="polite" hidden></div>
     <div>
       <p class="caption">분류 고르기</p>
-      <nav class="chips" id="tabs" role="tablist" aria-label="분류"></nav>
+      <nav class="pills" id="tabs" role="tablist" aria-label="분류"></nav>
     </div>
     <p class="g-summary" id="summary" aria-live="polite"></p>
     <div class="viewer-wrap pbox"><div id="stage"></div><p class="hint" id="hint"></p></div>

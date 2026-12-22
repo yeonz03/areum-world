@@ -85,6 +85,17 @@ main { padding: var(--sp-6) 16px calc(var(--sp-8) * 4); } /* 아래 하단 탭�
 }
 /* 고른 칩: 연한 초록 바탕 + 굵은 초록 글자 + 아래 진한 초록 띠 (색만이 아니라 굵기·띠로도 구분) */
 .chipbtn[aria-pressed="true"] { background: var(--green-l); color: var(--green-t); font-weight: 700; box-shadow: 0 -2px 0 var(--ol), 0 2px 0 var(--ol), -2px 0 0 var(--ol), 2px 0 0 var(--ol), inset 0 -3px 0 var(--green-d); }
+/* 알약: 여럿 중 하나 고르기(분류·부품·자주 버리는 것·배출 종류). 보이는 높이 36px, 누르는 영역 46px */
+.pill { position: relative; flex: none; min-width: 45px; min-height: 36px; padding: 0 13px; border: 0; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 2px var(--ol); color: var(--ink); font: 500 var(--fs-small)/20px var(--f-ui); white-space: nowrap; cursor: pointer; }
+.pill::after { content: ''; position: absolute; inset: -5px 0; }
+.pill:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--green); font-weight: 700; }
+.pill:focus-visible { outline: 3px solid var(--green-t); outline-offset: 3px; }
+:is(.chips, .pills:not(.fit)) .pill:active { transform: translateY(3px); }
+.pills { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-2); }
+.caption + .pills { padding: var(--sp-2) 0; }
+.pills.fit { flex-wrap: nowrap; } /* 한 줄을 꽉 채우는 탭 */
+.pills.fit .pill { flex: 1 1 auto; padding: 0 var(--sp-2); }
+
 /* 분류 태그 */
 .tag { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; padding: var(--sp-1) var(--sp-2); font: 700 var(--fs-caption)/16px var(--f-ui); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .2); white-space: nowrap; }
 .tag .spr { width: 16px; height: 18px; }
@@ -118,8 +129,8 @@ main { padding: var(--sp-6) 16px calc(var(--sp-8) * 4); } /* 아래 하단 탭�
 .tip { margin: 0; padding: var(--sp-3) var(--sp-4); background: var(--amber-l); font-size: var(--fs-small); line-height: 20px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
-.chips { display: flex; gap: var(--sp-3); overflow-x: auto; padding: var(--sp-1) var(--sp-1) var(--sp-3); scrollbar-width: none; }
-.chips .chipbtn { flex: none; }
+/* 옆으로 미는 한 줄. 여백은 누르는 영역과 초점 테두리가 잘리지 않게 */
+.chips { display: flex; gap: var(--sp-2); overflow-x: auto; margin: 0 calc(-1 * var(--sp-2)); padding: var(--sp-2); scrollbar-width: none; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
 a.linkbtn { display: inline-flex; align-items: center; text-decoration: none; }
 a.btn-big { text-decoration: none; }
