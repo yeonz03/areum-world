@@ -8,7 +8,7 @@ export const STEPS = [
   { title: ['어떻게 부를까요?'] },
   { title: ['사진을 찍으면', '알려줘요'], text: (name) => `${name}님이 헷갈리는 쓰레기를 찍으면 어느 통에 버릴지 바로 보여요.` },
   { title: ['내놓는 날을 챙겨요'], text: () => '우리 동네 배출 요일과 시간을 한눈에 보여 줘요.' },
-  { title: ['우리 동네가 자라요'], text: (name) => `${name}님이 분리수거를 할 때마다 우리 동네에 나무가 한 그루씩 늘어나요.` },
+  { title: ['우리 동네가 자라요'], text: (name) => `${name}님이 분리수거를 할 때마다 우리\u00a0동네에 나무가 한 그루씩 늘어나요.` } /* \u00a0: '우리 동네'가 두 줄로 갈라지지 않게 */,
 ];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const textOf = (step, name) => step.text(esc(name));
