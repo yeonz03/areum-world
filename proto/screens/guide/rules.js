@@ -6,6 +6,7 @@ import { zoneRules, findZone, createGuideRegion } from './regions.js';
 import { paintSprites, binSvgKey } from './sprites.js';
 import { weekGrid } from './schedule.js';
 import { tabAfterKey } from './tabs.js';
+import { icoHTML } from './icons.js';
 
 paintSprites();
 const $ = (id) => document.getElementById(id);
@@ -41,9 +42,13 @@ function render() {
   const base = findZone(REGIONS, g.base());
 
   // 기준 지역: 설정의 기본 지역이 있으면 그것, 없으면 [우리 동네 선택] 안내와 직접 고르기 (PRD 5장)
-  $('base-home').innerHTML = home
-    ? `<p><b>${esc(full(home))}</b></p><a class="linkbtn" href="../settings/">기본 지역 바꾸기 (설정)</a>`
-    : `<p class="muted">기본 지역이 아직 없어요. 아래에서 지역을 골라 규칙을 먼저 볼 수 있어요.</p><a class="ok as-btn" href="../settings/">우리 동네 선택</a>`;
+  // 기본 지역은 홈 머리와 같은 모양으로 제목 오른쪽에 두고, 누르면 설정에서 바꾼다
+  $('base-home').hidden = !home;
+  if (home) {
+    $('base-home').innerHTML = `${icoHTML('pin')}<span>${esc(full(home))}</span>`;
+    $('base-home').setAttribute('aria-label', `기본 지역 ${full(home)}, 설정에서 바꾸기`);
+  }
+  $('base-none').innerHTML = home ? '' : `<p class="muted">기본 지역이 아직 없어요. 아래에서 지역을 골라 규칙을 먼저 볼 수 있어요.</p><a class="ok as-btn" href="../settings/">우리 동네 선택</a>`;
   $('base-pick').hidden = !!home;
   if (!home) {
     regionOptions($('base-region'), picked);

@@ -157,7 +157,13 @@ a.ok.as-btn { display: flex; align-items: center; justify-content: center; text-
 .quick-card .caption { margin: 0; }
 .quick-card .srclink { display: inline-block; padding: 14px 0; color: var(--sub); }
 .quick-card .caption:has(.srclink) { margin: calc(-1 * var(--sp-2)) 0; }
-#base-home + #base-pick + .linkbtn, #base-home .linkbtn { margin-top: var(--sp-3); }
+.base-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); min-height: 48px; }
+.base-head .sec { flex: none; margin: 0; }
+.region { display: flex; align-items: center; gap: var(--sp-2); min-height: 48px; min-width: 0; color: var(--ink); font: 500 var(--fs-body)/22px var(--f-ui); text-decoration: none; word-break: keep-all; } /* 홈 머리의 동네 표시와 같은 모양. 구역 이름은 자르지 않고 줄을 바꾼다 */
+.region[hidden] { display: none; }
+.region .ico { flex: none; }
+.region:focus-visible { outline: 3px solid var(--green-t); outline-offset: 3px; }
+.compare-link { margin: var(--sp-3) 0 var(--sp-1); }
 
 /* 배출 방법: 통마다 가장 중요한 주의 한 줄, 나머지는 접어 둔다 (2026-12-21) */
 .answer-bin .bin-tip { color: var(--ink); font: 300 var(--fs-small)/20px var(--f-body); }
