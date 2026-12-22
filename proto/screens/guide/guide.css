@@ -66,17 +66,25 @@ a.chipbtn { display: inline-flex; align-items: center; text-decoration: none; co
 .rule-stack { display: grid; }
 .rule-stack .rule { grid-area: 1 / 1; visibility: hidden; }
 .rule-stack .rule.on { visibility: visible; }
-.rule h3 { margin: 0 0 var(--sp-3); font: 700 var(--fs-button)/24px var(--f-ui); }
-.rule dl { margin: 0; display: grid; gap: var(--sp-2) var(--sp-3); }
-.rule dl.one { grid-template-columns: 72px 1fr; }
-.rule dt { color: var(--sub); font: 300 var(--fs-small)/20px var(--f-body); }
-.rule dd { margin: 0; font: 300 var(--fs-small)/20px var(--f-body); }
-.rule ul { margin: 0; padding-left: var(--sp-4); }
+.rule h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-3); margin: 0 0 var(--sp-4); font: 700 var(--fs-title)/30px var(--f-ui); }
+.rule h3 .caption { margin: 0; font-size: var(--fs-small); }
+/* 이름은 왼쪽 같은 줄에, 내용은 오른쪽 같은 줄에 (종류별 규칙, 출처와 확인일) */
+.facts, .card .facts { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: var(--sp-4) var(--sp-3); margin: 0; }
+.facts dt, .card .facts dt { color: var(--sub); font: 500 var(--fs-small)/22px var(--f-ui); }
+.facts dd { margin: 0; font: 500 var(--fs-body)/22px var(--f-ui); word-break: keep-all; }
+.facts b { font-weight: 700; }
+.facts .how { display: block; color: var(--sub); font: 300 var(--fs-small)/20px var(--f-body); }
+.facts .days { display: flex; gap: var(--sp-1); margin: -3px 0; }
+.facts .days i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--sub); font: 300 var(--fs-small)/20px var(--f-ui); }
+.facts .days .on { background: var(--green-l); color: var(--green-t); font-weight: 700; }
+.except { margin-top: var(--sp-4); padding: var(--sp-3) var(--sp-4); background: #f2f2f4; color: #5d596e; } /* 배출 방법의 참고 칸과 같은 색 */
+.except b { font: 700 var(--fs-small)/20px var(--f-ui); }
+.except p { margin: var(--sp-1) 0 0; font: 300 var(--fs-small)/20px var(--f-body); word-break: keep-all; }
+.srcline { position: relative; color: var(--green-t); text-underline-offset: 3px; }
+.srcline::after { content: ''; position: absolute; inset: -15px 0; } /* 누르는 영역 46px. 글자 줄은 옆 이름과 맞춘다 */
+.card .src-tip { margin: var(--sp-4) 0 0; color: var(--sub); font: 300 var(--fs-small)/20px var(--f-body); }
 .muted { color: var(--sub); }
-.src { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2) var(--sp-4); margin: 0; }
-.src dt { font: 500 var(--fs-head)/22px var(--f-ui); }
 .textlink { display: inline-flex; align-items: center; min-height: 45px; color: var(--green-t); font: 500 var(--fs-head)/22px var(--f-ui); } /* 누르는 영역 44px 이상 */
-.src dd { margin: 0; }
 
 
 /* 가이드 공통: 뒤로 가기, 홈에서 온 품목 안내 */

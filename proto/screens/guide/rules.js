@@ -6,6 +6,7 @@ import { zoneRules, findZone, createGuideRegion } from './regions.js';
 import { paintSprites, binSvgKey } from './sprites.js';
 import { weekGrid } from './schedule.js';
 import { tabAfterKey } from './tabs.js';
+import { splitPlace, dayCells } from './rule-card.js';
 import { icoHTML } from './icons.js';
 
 paintSprites();
@@ -30,11 +31,15 @@ function zoneOptions(wrap, sel, regionId, zoneId) {
   sel.innerHTML = `<option value="">관리구역을 골라 주세요</option>` + zones.map((z) => `<option value="${z.id}" ${z.id === zoneId ? 'selected' : ''}>${esc(z.name)}</option>`).join('');
 }
 const UNKNOWN = '<span class="muted">구청 안내에서 확인하지 못했어요</span>';
-function value(f, v) {
-  if (v === null) return UNKNOWN;
-  if (f === 'exceptions') return v.length ? `<ul>${v.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<span class="muted">없음</span>';
-  return esc(v);
-}
+// 규칙 한 줄: 장소는 어디에·담는 법으로, 요일은 7칸으로, 시간은 굵게 (rule-card.js)
+const FIELD = {
+  place: (v) => { const { place, how } = splitPlace(v); return `<b>${esc(place)}</b>${how ? `<span class="how">${esc(how)}</span>` : ''}`; },
+  days: (v) => `<span class="sr-only">${esc(v)}</span><span class="days" aria-hidden="true">${dayCells(v).map((d) => `<i${d.on ? ' class="on"' : ''}>${d.day}</i>`).join('')}</span>`,
+  time: (v) => `<b>${esc(v)}</b>`,
+};
+const fieldsHTML = ({ exceptions, ...rows }) => `
+  <dl class="facts">${Object.entries(rows).map(([f, v]) => `<dt>${LABEL[f]}</dt><dd>${v === null ? UNKNOWN : FIELD[f](v)}</dd>`).join('')}</dl>
+  <div class="except"><b>${LABEL.exceptions}</b>${exceptions === null ? `<p>${UNKNOWN}</p>` : exceptions.length ? exceptions.map((x) => `<p>${esc(x)}</p>`).join('') : '<p>없음</p>'}</div>`;
 const noData = (regionId) => { const r = REGIONS.find((x) => x.id === regionId); return r && !r.zones.length ? r : null; };
 
 function render() {
@@ -72,9 +77,10 @@ function render() {
   const shown = showBase ? [base.region] : [];
   $('src-box').hidden = !shown.length;
   $('sources').innerHTML = shown.map((r) => `
-    <dt>${esc(r.name)}</dt>
-    <dd>${r.source.url ? `<a class="textlink" href="${esc(r.source.url)}" target="_blank" rel="noopener">${esc(r.source.name)}</a>` : esc(r.source.name)}<br>
-      <span class="muted">${r.sample ? '시연용 예시 · ' : ''}확인일 ${r.asOf ? dateKo(r.asOf) : '없음'}</span></dd>`).join('');
+    <dt>출처</dt>
+    <dd>${r.source.url ? `<a class="srcline" href="${esc(r.source.url)}" target="_blank" rel="noopener">${esc(r.source.name)}</a>` : esc(r.source.name)}</dd>
+    <dt>확인일</dt>
+    <dd>${r.asOf ? dateKo(r.asOf) : '없음'}${r.sample ? ' · 시연용 예시' : ''}</dd>`).join('');
 }
 
 // 종류 표시: 분류 색은 쓰레기통 그림에만 쓰고(디자인 가이드 2장), 달력 칸은 초록 점 하나로 같게 그린다
@@ -98,9 +104,7 @@ function showRules(rules) {
     <div class="card pbox rule-stack">${rules.map(({ kind, fields }) => `
       <div class="rule" role="tabpanel" id="rule-${kind.id}" aria-labelledby="tab-${kind.id}" tabindex="0">
         <h3>${esc(kind.name)}${kind.note ? ` <span class="caption">${esc(kind.note)}</span>` : ''}</h3>
-        <dl class="one">
-          ${Object.entries(fields).map(([f, v]) => `<dt>${LABEL[f]}</dt><dd>${value(f, v)}</dd>`).join('')}
-        </dl>
+        ${fieldsHTML(fields)}
       </div>`).join('')}</div>`;
   const tabs = rules.map(({ kind }) => $(`tab-${kind.id}`));
   const open = (at) => {
