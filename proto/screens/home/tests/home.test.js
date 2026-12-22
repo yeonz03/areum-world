@@ -6,7 +6,7 @@ import { DETAILS, CAT_STEPS } from '../details.js';
 import { timesOf, restsOf, thisWeek, offReason, timeOn, readRegion, signalOf, findZone, searchZones, hoursOf, REGIONS } from '../schedule.js';
 import { toFound } from '../detect.js';
 import { coverCrop, fitSize, cameraProblem } from '../camera.js';
-import { createRecords, newSession, correct, undoCorrect, needsCheck, confirmItem, recordTitle, recordDate } from '../records.js';
+import { createRecords, newSession, correct, undoCorrect, needsCheck, confirmItem, recordTitle, recordDate, recordsSum } from '../records.js';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const ZONE = 'dongdaemun:장안1동';
@@ -141,6 +141,10 @@ test('H6 기록: 같은 건은 한 번만, 새 건은 따로, 되돌리기', () 
   assert.equal(r.list().length, 2);
   r.undo('a');
   assert.deepEqual(r.list().map((x) => x.id), ['b']);
+});
+test('H6 전체 배출내역: 몇 번 버렸는지와 물건 수를 센다', () => {
+  assert.equal(recordsSum([{ items: [{}, {}] }, { items: [{}] }]), '모두 2번, 물건 3개를 버렸어요.');
+  assert.equal(recordsSum([]), '');
 });
 test('저장된 값이 깨져도 빈 기록으로 시작한다', () => {
   const m = memory(); m.setItem('aw.records', '{oops');

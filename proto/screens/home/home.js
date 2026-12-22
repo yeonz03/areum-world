@@ -2,7 +2,7 @@
 import { ITEMS, CATS, FREQUENT, SAMPLE_PHOTO, SOURCES, searchItems, guideUrl, addAiItem } from './items.js';
 import { REGION_KEY, REGIONS, KINDS, DAY_NAMES, readRegion, searchZones, signalOf, daysOf, offReason, timesOf, restsOf, thisWeek } from './schedule.js';
 import { askServer, NoServer } from './detect.js';
-import { createRecords, newSession, correct, undoCorrect, needsCheck, confirmItem, rateGood, recordTitle, recordDate } from './records.js';
+import { createRecords, newSession, correct, undoCorrect, needsCheck, confirmItem, rateGood, recordTitle, recordDate, recordsSum } from './records.js';
 import { logo, icon, bin, item, cloud, step, part, recycleMark, thumb } from './sprites.js';
 import { thumbOf } from './item-art.js';
 import { DETAILS, CAT_STEPS } from './details.js';
@@ -435,10 +435,10 @@ function signalHTML() {
   if (!s) return ''; // 동네를 고르라는 말은 쓰레기통 말풍선이 한다
   return `<button class="signal pbox" data-act="week"><span class="lamps" aria-hidden="true">${['r', 'y', 'g'].map((c) => `<i class="${c}${c === s.light ? ' on' : ''}"></i>`).join('')}</span><span class="txt"><b>${s.title}</b><span class="small">${s.sub}</span></span><span class="more">요일표${icon('next')}</span></button>`;
 }
-function recordsHTML() {
-  const list = records.list();
+function recordsHTML(max) {
+  const list = records.list().slice(0, max);
   if (!list.length) return '<p class="empty">아직 배출 기록이 없어요. 결과 화면에서 [배출 완료]를 누르면 여기에 모여요.</p>';
-  return `<ul class="records">${list.slice(0, 3).map((r) => `<li><button data-rec="${esc(r.id)}" aria-haspopup="dialog"><span class="thumb">${thumbOf(r.items[0])}</span><span class="name"><b>${esc(recordTitle(r))}</b><span class="small">${recordDate(r)}</span></span><span class="done-mark">${icon('check')}완료</span>${icon('next')}</button></li>`).join('')}</ul>`;
+  return `<ul class="records">${list.map((r) => `<li><button data-rec="${esc(r.id)}" aria-haspopup="dialog"><span class="thumb">${thumbOf(r.items[0])}</span><span class="name"><b>${esc(recordTitle(r))}</b><span class="small">${recordDate(r)}</span></span><span class="done-mark">${icon('check')}완료</span>${icon('next')}</button></li>`).join('')}</ul>`;
 }
 
 // 버리는 순서 그림과 주의점: 결과 카드와 홈 말풍선 창이 함께 쓴다
@@ -480,10 +480,13 @@ const VIEWS = {
       </div>
       <section><div class="h"><h2>자주 헷갈리는 쓰레기</h2></div>
         <div class="slots">${FREQUENT.map((k) => `<button class="slot" data-tip="${k}">${item(ITEMS[k].spr)}${ITEMS[k].name}</button>`).join('')}</div></section>
-      <section class="recent"><div class="h"><h2>최근 배출기록</h2><span class="links"><a class="all" href="stats/" data-nav aria-label="우리 동네 배출 현황 보기">배출 현황${icon('next')}</a>${records.list().length ? `<a class="all" href="../town/dist/" data-nav aria-label="배출기록 전체보기, 우리 동네로 이동">전체보기${icon('next')}</a>` : ''}</span></div>${recordsHTML()}</section>
+      <section class="recent"><div class="h"><h2>최근 배출기록</h2><a class="all" href="stats/" data-nav aria-label="우리 동네 배출 현황 보기">배출 현황${icon('next')}</a></div>${recordsHTML(3)}</section>
     </main>
     <nav aria-label="메뉴"><span aria-current="page">${icon('cam')}홈</span><a href="../guide/" data-nav>${icon('book')}가이드</a><a href="../town/dist/" data-nav>${icon('house')}우리 동네</a><a href="../settings/" data-nav>${icon('gear')}설정</a></nav>`;
   },
+  // 전체 배출내역: 배출 현황 맨 아래 버튼으로 연다 (?view=records). 홈에는 최근 3건만 보인다
+  records: () => `${head('전체 배출내역')}<main><section>${records.list().length ? `<p class="small">이 기기에 남은 내 기록이에요. ${recordsSum(records.list())}</p>` : ''}${recordsHTML()}</section></main>
+    <nav aria-label="메뉴"><a href="./" data-nav aria-current="page">${icon('cam')}홈</a><a href="../guide/" data-nav>${icon('book')}가이드</a><a href="../town/dist/" data-nav>${icon('house')}우리 동네</a><a href="../settings/" data-nav>${icon('gear')}설정</a></nav>`,
   camera: () => `${head('사진 촬영', 'close')}<main class="cam" id="cam">${cameraHTML()}</main>`,
   scan: () => `${head('판별 중', 'close', photo ? '' : '시연용 예시')}<main class="scan">
     <div class="frame pbox">${photoImg()}<canvas hidden></canvas><span class="scanline"></span></div>
@@ -775,8 +778,10 @@ saved?.found?.forEach((f) => { if (f.custom) addAiItem(f.custom); }); // AI가 �
 const valid = saved?.found?.length && saved.found.every((f) => ITEMS[f.key]) && (!saved.mine || photo);
 if (valid) session = saved;
 const fromGuide = valid && /\/guide\//.test(document.referrer) && !records.has(saved.id);
-const start = history.state?.screen ?? (fromGuide ? (saved.kind === 'photo' ? 'result' : 'card') : 'home');
-if (!history.state?.screen && start !== 'home') { history.replaceState({ screen: 'home' }, ''); history.pushState({ screen: start }, ''); }
+const linked = params.get('view') === 'records' ? 'records' : null; // 배출 현황의 [전체 배출내역 보기]
+const fromStats = linked && /\/stats\//.test(document.referrer); // 뒤로 가면 배출 현황으로 돌아간다. 주소로 바로 열었으면 홈으로 간다
+const start = history.state?.screen ?? linked ?? (fromGuide ? (saved.kind === 'photo' ? 'result' : 'card') : 'home');
+if (!history.state?.screen && !fromStats && start !== 'home') { history.replaceState({ screen: 'home' }, ''); history.pushState({ screen: start }, ''); }
 else history.replaceState({ screen: start }, '');
 show(start);
 opened = true;

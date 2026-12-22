@@ -22,6 +22,7 @@ function draw(v) {
 <main>
   <div class="chips" role="group" aria-label="보기">${state.gu ? chip(!state.all, 'gu', esc(state.gu.name)) : ''}${chip(state.all, 'all', '서울 전체')}${chip(state.days === 7, 'week', '최근 7일')}${chip(!state.days, 'ever', '전체 기간')}</div>
   ${body(v)}
+  ${v === 'loading' ? '' : '<a class="btn-big" href="../?view=records">전체 배출내역 보기</a>'}
 </main>
 <nav aria-label="메뉴"><a href="../" aria-current="page">${icon('cam')}홈</a><a href="../../guide/">${icon('book')}가이드</a><a href="../../town/dist/">${icon('house')}우리 동네</a><a href="../../settings/">${icon('gear')}설정</a></nav>`;
 }
