@@ -41,7 +41,6 @@ export function undoCorrect(session, index) {
 }
 
 export const recordTitle = (r) => (r.items.length > 1 ? `${r.items[0].name} 외 ${r.items.length - 1}개` : r.items[0].name);
-export const recordsSum = (list) => (list.length ? `모두 ${list.length}번, 물건 ${list.reduce((n, r) => n + r.items.length, 0)}개를 버렸어요.` : '');
 export function recordDate(r) {
   const d = new Date(r.at);
   return `${d.getMonth() + 1}.${String(d.getDate()).padStart(2, '0')} (${'일월화수목금토'[d.getDay()]})`;
