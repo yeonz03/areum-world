@@ -22,6 +22,10 @@ export interface EcoImpactSummary {
   completedDisposals: number;
   co2SavedKg: number;
   landfillSavedG: number;
+  /** Estimated grams of one pet item, the mass unit for `petItemMassEq`. Not a bottle volume. */
+  petItemWeightG: number;
+  /** Landfill grams divided by `petItemWeightG`, rounded to 0.1. */
+  petItemMassEq: number;
   energySavedWh: number;
   phoneChargesEq: number;
   pineTreeDaysEq: number;
@@ -122,6 +126,10 @@ export function computeEcoImpact(itemCategories: readonly CategoryId[], complete
     .sort((a, b) => b.co2SavedG - a.co2SavedG);
 
   const co2SavedKg = Math.round((totalCo2G / 1000) * 100) / 100;
+  const petItemWeightG = ECO_FACTORS.pet.weightG;
+  const petItemMassEq = petItemWeightG > 0
+    ? Math.round((totalLandfillG / petItemWeightG) * 10) / 10
+    : 0;
   // 30년생 소나무 1그루 연간 CO2 흡수량 약 6.6kg -> 일일 약 18.08g 환산
   const pineTreeDaysEq = Math.round(totalCo2G / 18.08);
   // 스마트폰 1회 완충 약 15Wh 기준
@@ -132,6 +140,8 @@ export function computeEcoImpact(itemCategories: readonly CategoryId[], complete
     completedDisposals,
     co2SavedKg,
     landfillSavedG: totalLandfillG,
+    petItemWeightG,
+    petItemMassEq,
     energySavedWh: totalWh,
     phoneChargesEq,
     pineTreeDaysEq,

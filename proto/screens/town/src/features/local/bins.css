@@ -10,6 +10,37 @@
 .seoul-bins .card-h { margin: 0; }
 .seoul-bins-tools > details { border-top: var(--px) solid var(--cream-2); }
 .seoul-bins-tools > details > summary { padding: 12px 0; min-height: 44px; }
+.bin-radius {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 9px;
+  border: var(--px) solid var(--ol);
+  background: var(--cream);
+  font: 300 13px/20px var(--f);
+}
+.bin-radius p { margin: 0; }
+.bin-radius-total { font: 700 15px/22px var(--f); }
+.bin-radius-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+  max-width: 100%;
+}
+.bin-radius-kinds li {
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 6px;
+  background: var(--paper);
+  border: 2px solid var(--ol);
+  font: 500 12px/16px var(--f);
+}
 .seoul-bins a:not(.maplibregl-ctrl a) { display: inline-flex; align-items: center; min-height: 44px; }
 .seoul-bins button[aria-disabled="true"] { opacity: .55; cursor: wait; }
 .bin-badge { display: inline-block; background: var(--paper); padding: 0 3px; border: 2px solid currentColor; font-weight: 500; }
