@@ -1,21 +1,21 @@
 // 앱을 새로 열 때의 스플래시와, 처음 온 사람에게 한 번 보여 주는 인트로. 무엇을 띄울지는 index.html이 먼저 정해 둔다
-import { writeProfile, readProfile, PROFILE_KEY, NAME_MAX } from '../settings/profile.js';
+import { writeProfile, readProfile, cleanName, PROFILE_KEY, NAME_MAX } from '../settings/profile.js';
 import { TITLE, LINES } from './intro-type.js';
 import { createScene, TURN } from './intro-scene.js';
 
+// title은 화면에 보이는 줄마다 하나씩. 글자는 그림이라 intro-type.js에 있는 문구만 쓸 수 있다
 export const STEPS = [
-  { title: '어떻게 부를까요?' },
-  { title: '찍으면 알려 줘요', text: (who) => `${who}헷갈리는 쓰레기를 찍으면 어느 통에 버릴지 바로 보여요.` },
-  { title: '내놓는 날을 챙겨요', text: () => '우리 동네 배출 요일과 시간을 한눈에 보여 줘요.' },
-  { title: '동네가 자라요', text: (who) => `${who}버릴 때마다 우리 동네에 나무가 한 그루씩 늘어나요.` },
+  { title: ['어떻게 부를까요?'] },
+  { title: ['사진을 찍으면', '알려줘요'], text: (name) => `${name}님이 헷갈리는 쓰레기를 찍으면 어느 통에 버릴지 바로 보여요.` },
+  { title: ['내놓는 날을 챙겨요'], text: () => '우리 동네 배출 요일과 시간을 한눈에 보여 줘요.' },
+  { title: ['우리 동네가 자라요'], text: (name) => `${name}님이 버릴 때마다 우리 동네에 나무가 한 그루씩 늘어나요.` },
 ];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const textOf = (step, name) => step.text(name ? `${esc(name)}님이 ` : '');
-// 설정의 '내 정보'와 같은 곳에 저장한다. 비어 있으면 저장하지 않고 빈 글자를 돌려준다
-export const saveName = (storage, text) => (writeProfile(storage, text) ? readProfile(storage).name : '');
+export const textOf = (step, name) => step.text(esc(name));
+// 설정의 '내 정보'와 같은 곳에 저장하고 다듬은 이름을 돌려준다. 저장이 막혀도 이름은 돌려줘서 다음 단계로 갈 수 있다
+export const saveName = (storage, text) => { try { writeProfile(storage, text); } catch { /* 이번에만 그 이름으로 부른다 */ } return cleanName(text); };
 const savedName = () => { try { return localStorage.getItem(PROFILE_KEY) ? readProfile().name : ''; } catch { return ''; } };
 
-const TIP = '이름은 이 기기에만 저장돼요.';
 const STAY = 2500; // 스플래시가 떠 있는 시간(ms). 누르면 바로 넘어간다
 const line = (text, dot) => { const [w, h, d] = LINES[text]; return `<svg viewBox="0 0 ${w} ${h}" style="width:${w * dot}px" shape-rendering="crispEdges" aria-hidden="true"><path d="${d}"/></svg>`; };
 const splashHTML = () => {
@@ -24,9 +24,9 @@ const splashHTML = () => {
   return `<div class="brand"><svg class="name" viewBox="0 0 ${W} 206" role="img" aria-label="아름다운 세상">${glyphs}</svg><p class="motto"><span class="sr-only">버리기 전에 찍어 보세요</span>${line('버리기 전에 찍어 보세요', 2)}</p></div>`;
 };
 const stepHTML = (i, name) => {
-  const s = STEPS[i], head = `<h2 id="introTitle" tabindex="-1"><span class="sr-only">${s.title}</span>${line(s.title, 3)}</h2>`;
-  if (!i) return `<form class="say" id="introName" novalidate>${head}<div class="field"><input name="name" maxlength="${NAME_MAX}" autocomplete="nickname" enterkeyhint="next" placeholder="이름이나 별명" aria-labelledby="introTitle" aria-describedby="introTip" value="${esc(name)}"></div><p id="introTip" role="status">${TIP}</p></form>
-    <div class="foot2"><button class="btn-big" type="submit" form="introName">다음</button><button class="plain" type="button" data-step="next">나중에 적을게요</button></div>`;
+  const s = STEPS[i], head = `<h2 id="introTitle" tabindex="-1"><span class="sr-only">${s.title.join(' ')}</span>${s.title.map((l) => line(l, 3)).join('')}</h2>`;
+  if (!i) return `<form class="say" id="introName" novalidate>${head}<div class="field"><input name="name" maxlength="${NAME_MAX}" autocomplete="nickname" enterkeyhint="next" placeholder="이름이나 별명" aria-labelledby="introTitle" aria-describedby="introTip" value="${esc(name)}"></div><p id="introTip" role="status"></p></form>
+    <div class="foot2 solo"><button class="btn-big" type="submit" form="introName">다음</button></div>`;
   const last = i === STEPS.length - 1;
   return `<div class="say">${head}<p>${textOf(s, name)}</p></div><div class="foot2">${last
     ? '<button class="btn-big" type="button" data-step="region">동네 고르고 시작하기</button><button class="plain" type="button" data-step="home">먼저 둘러보기</button>'
@@ -74,11 +74,11 @@ export function welcome(el, app) {
       const to = e.target.closest('[data-step]')?.dataset.step;
       if (to === 'next') show(step + 1); else if (to) close(to);
     });
-    el.addEventListener('input', () => { ui.querySelector('#introTip').textContent = TIP; });
+    el.addEventListener('input', () => { ui.querySelector('#introTip').textContent = ''; });
     el.addEventListener('submit', (e) => {
       e.preventDefault();
       const input = e.target.elements.name, saved = saveName(localStorage, input.value);
-      if (saved) { name = saved; show(1); } else { ui.querySelector('#introTip').textContent = '이름을 적어 주세요. 나중에 적어도 돼요.'; input.focus(); }
+      if (saved) { name = saved; show(1); } else { ui.querySelector('#introTip').textContent = '이름을 적어 주세요'; input.focus(); }
     });
   });
 }

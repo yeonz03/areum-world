@@ -24,7 +24,7 @@
 | 가이드로 품목 넘기기 | `../guide/disposal.html?item=<품목 이름>&bin=<수거통>&how=<버리는 법>&from=home` | G3로 바로 이동. 가이드에 없는 품목은 G3 간단 카드로 보여 줌 (가이드 PR #10) |
 | 기본 지역 | `localStorage` `aw.region` | 관리구역 id(예: `dongdaemun:장안1동`). 홈과 설정이 같은 값을 저장함. 값이 없으면 쓰레기통 말풍선이 동네를 고르라고 알려 줌 |
 | 배출 기록 | `localStorage` `aw.records` = `[{ id, at, items: [{ name, material, cat, bin, spr }] }]` | 홈이 제안하는 형식. 배출 횟수(T2)는 배열 길이, 도감(T3)은 `items`로 계산 |
-| 이름 | `localStorage` `aw.profile` = `{"name"}` | 인트로에서 적은 이름. 설정의 '내 정보'와 같은 값이고 저장 방식도 설정의 `profile.js`를 그대로 씀. 적지 않고 넘어가면 저장하지 않음 |
+| 이름 | `localStorage` `aw.profile` = `{"name"}` | 인트로에서 적은 이름. 설정의 '내 정보'와 같은 값이고 저장 방식도 설정의 `profile.js`를 그대로 씀. 이름을 적어야 다음 단계로 넘어감 |
 | 스플래시·인트로를 봤는지 | `sessionStorage` `aw.home.splash`, `localStorage` `aw.home.welcomed` | 홈만 씀. 동네나 배출 기록이 이미 있으면 인트로는 건너뜀 |
 
 가이드·우리 동네·설정이 아직 합쳐지지 않았으면 준비 중 안내가 뜨고, `index.html`이 생기면 그대로 이동합니다.

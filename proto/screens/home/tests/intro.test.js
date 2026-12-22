@@ -42,13 +42,16 @@ test('이름은 설정과 같은 곳에 저장하고, 빈 이름은 저장하지
   assert.equal(saveName(s, '  연재 '), '연재');
   assert.equal(readProfile(s).name, '연재');
 });
-test('소개 문구는 이름을 부르고, 이름이 없으면 이름만 뺀다', () => {
+test('저장이 막힌 휴대폰에서도 적은 이름으로 다음 단계에 간다', () => {
+  assert.equal(saveName({ getItem: () => null, setItem() { throw new Error('막힘'); } }, '연재'), '연재');
+});
+test('소개 문구는 적은 이름을 부른다', () => {
   assert.equal(textOf(STEPS[1], '연재'), '연재님이 헷갈리는 쓰레기를 찍으면 어느 통에 버릴지 바로 보여요.');
-  assert.equal(textOf(STEPS[1], ''), '헷갈리는 쓰레기를 찍으면 어느 통에 버릴지 바로 보여요.');
   assert.match(textOf(STEPS[1], '<b>'), /^&lt;b&gt;님이/);
 });
-test('그림으로 넣은 글자가 문구마다 있다', () => {
-  for (const s of STEPS) assert.ok(LINES[s.title], s.title);
+test('제목은 정한 문구 그대로이고, 줄마다 그림으로 넣은 글자가 있다', () => {
+  assert.deepEqual(STEPS.map((s) => s.title.join(' ')), ['어떻게 부를까요?', '사진을 찍으면 알려줘요', '내놓는 날을 챙겨요', '우리 동네가 자라요']);
+  for (const l of STEPS.flatMap((s) => s.title)) assert.ok(LINES[l]?.[0] * 3 <= 366, l); // 390px 화면에서 줄지 않는 폭
   assert.deepEqual(TITLE.map((l) => [l.text, l.glyphs.length]), [['아름다운', 4], ['세상', 2]]);
 });
 test('작은 휴대폰에서도 행성 얼굴이 버튼에 가리지 않는다', () => {
