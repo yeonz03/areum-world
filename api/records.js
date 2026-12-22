@@ -3,7 +3,7 @@
 //   DELETE ?device=&id=                                        홈 [되돌리기]
 //   GET    ?region=<관리구역 id 또는 구 id, 없으면 전체>&days=<최근 며칠, 없으면 전체 기간> → { total, byCat, topItems, byGu }
 import { neon } from '@neondatabase/serverless';
-import { parseRecord, parseDelete, parseDays } from './_lib/records.js';
+import { parseRecord, parseDelete, parseDays, statCat, countByCat } from './_lib/records.js';
 
 const sql = neon(process.env.DATABASE_URL);
 let ready = null;
@@ -22,10 +22,11 @@ async function summary(region, daysText) {
   const gu = r && !r.includes(':') ? r : null, zone = r && r.includes(':') ? r : null;
   // 조건은 쿼리마다 그대로 적는다 (값은 모두 매개변수로 넘어간다)
   const [total] = await sql`SELECT count(*)::int AS items, count(DISTINCT (device, rec_id))::int AS records, count(DISTINCT device)::int AS devices FROM records WHERE (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since})`;
-  const byCat = await sql`SELECT cat, count(*)::int AS n FROM records WHERE (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since}) GROUP BY cat ORDER BY n DESC`;
-  const topItems = await sql`SELECT name, cat, count(*)::int AS n FROM records WHERE (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since}) GROUP BY name, cat ORDER BY n DESC, name LIMIT 10`;
+  const byBin = await sql`SELECT cat, bin, count(*)::int AS n FROM records WHERE (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since}) GROUP BY cat, bin`;
+  const top = await sql`SELECT name, cat, max(bin) AS bin, count(*)::int AS n FROM records WHERE (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since}) GROUP BY name, cat ORDER BY n DESC, name LIMIT 10`;
   const byGu = await sql`SELECT split_part(region, ':', 1) AS gu, count(*)::int AS n FROM records WHERE region IS NOT NULL AND (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since}) GROUP BY gu ORDER BY n DESC`;
-  return { region: r, days, total, byCat, topItems, byGu };
+  const topItems = top.map(({ name, cat, bin, n }) => ({ name, cat: statCat({ cat, bin }), n }));
+  return { region: r, days, total, byCat: countByCat(byBin), topItems, byGu };
 }
 
 export default async function handler(req, res) {

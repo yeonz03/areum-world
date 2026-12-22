@@ -48,3 +48,21 @@ test('기간: 1~365일 정수만, 아니면 전체 기간', () => {
   assert.equal(parseDays('400'), null);
   assert.equal(parseDays('7; DROP'), null);
 });
+
+import { statCat, countByCat } from './records.js';
+test('집계: 유리병 통에 버린 것은 캔이 아니라 유리병으로 센다', () => {
+  // 홈은 유리병을 '캔·유리병' 통 그림에 묶으려고 cat을 can으로 보낸다. 실제 분류는 bin으로 구별한다
+  assert.equal(statCat({ cat: 'can', bin: '유리병' }), 'glass');
+  assert.equal(statCat({ cat: 'can', bin: '캔류' }), 'can');
+  assert.equal(statCat({ cat: 'can', bin: '고철' }), 'can');
+  assert.equal(statCat({ cat: 'can', bin: null }), 'can');
+});
+
+test('집계: 분류별로 합치고 많은 순서로 돌려준다', () => {
+  const rows = [
+    { cat: 'can', bin: '유리병', n: 2 }, { cat: 'can', bin: '캔류', n: 2 }, { cat: 'can', bin: '고철', n: 1 },
+    { cat: 'pet', bin: '투명 페트병', n: 1 },
+  ];
+  assert.deepEqual(countByCat(rows), [{ cat: 'can', n: 3 }, { cat: 'glass', n: 2 }, { cat: 'pet', n: 1 }]);
+  assert.deepEqual(countByCat([]), []);
+});

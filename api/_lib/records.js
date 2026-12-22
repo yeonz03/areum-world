@@ -32,3 +32,13 @@ export function parseDays(v) {
   const n = /^\d{1,3}$/.test(v ?? '') ? Number(v) : 0;
   return n >= 1 && n <= 365 ? n : null;
 }
+
+// 집계용 분류. 홈은 유리병을 '캔·유리병' 통에 묶어 cat을 can으로 보내므로, 수거통(bin)이 유리병이면 glass로 센다
+export const statCat = ({ cat, bin }) => (cat === 'can' && bin === '유리병' ? 'glass' : cat);
+
+// [{ cat, bin, n }] → [{ cat, n }] 많은 순서
+export function countByCat(rows) {
+  const sum = new Map();
+  for (const r of rows) sum.set(statCat(r), (sum.get(statCat(r)) ?? 0) + r.n);
+  return [...sum].map(([cat, n]) => ({ cat, n })).sort((a, b) => b.n - a.n);
+}
