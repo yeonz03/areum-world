@@ -8,6 +8,7 @@ import { thumbOf } from './item-art.js';
 import { DETAILS, CAT_STEPS } from './details.js';
 import { dotItem, drawCrop } from './dots.js';
 import { openCamera, stopStream, grabFrame, readPhoto, cameraProblem } from './camera.js';
+import { welcome } from './intro.js';
 import { startAlarm } from '../settings/alarm.js';
 import { sendRecord, removeRecord } from './sync.js'; // 배출 기록을 서버(Neon)에도 보낸다 (배포 3단계) // 설정 S2 배출 알림: 홈이 열려 있을 때도 정한 시각에 알린다
 
@@ -780,7 +781,10 @@ if (!history.state?.screen && start !== 'home') { history.replaceState({ screen:
 else history.replaceState({ screen: start }, '');
 show(start);
 opened = true;
-if (start === 'home') intro();
+// 스플래시·인트로가 끝나면 홈 인사를 시작한다. 그림에 문제가 생겨도 홈은 열린다
+const introEl = document.getElementById('intro');
+if (start !== 'home') introEl.hidden = true;
+welcome(introEl, app).catch(() => { introEl.hidden = true; app.inert = false; document.body.style.overflow = ''; }).then((next) => { if (next === 'region') regionSheet(); else if (start === 'home') intro(); });
 // 배출 시간이 바뀌면 신호등도 바뀐다
 setInterval(() => { if (screen === 'home' && sheetEl.hidden) { const old = $('#signal > .signal'); if (old && document.activeElement !== old) old.outerHTML = signalHTML(); } }, 60000);
 startAlarm();

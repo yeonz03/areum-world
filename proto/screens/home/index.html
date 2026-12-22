@@ -7,8 +7,22 @@
   <meta name="theme-color" content="#fffdf7">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="home.css">
+  <link rel="stylesheet" href="intro.css">
 </head>
 <body>
+  <div class="intro" id="intro" hidden></div>
+  <script>
+    // 앱을 새로 열면 스플래시, 처음 온 사람이면 인트로까지. 홈보다 먼저 보이도록 여기서 정하고 움직임은 intro.js가 맡는다
+    (function () {
+      var el = document.getElementById('intro'), q = new URLSearchParams(location.search), again = q.has('intro'); // ?intro: 언제든 다시 보기
+      try {
+        if (!again && (sessionStorage.getItem('aw.home.splash') || document.referrer.indexOf(location.origin + '/') === 0 || q.has('detect') || q.has('hero') || (history.state && history.state.screen))) return;
+        var known = ['aw.home.welcomed', 'aw.region', 'aw.records'].some(function (k) { return localStorage.getItem(k); });
+        el.dataset.mode = again || !known ? 'intro' : 'splash';
+        el.hidden = false;
+      } catch (e) { /* 저장소를 못 쓰면 바로 홈을 연다 */ }
+    })();
+  </script>
   <div class="app" id="app"></div>
   <div id="sheet" hidden></div>
   <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
