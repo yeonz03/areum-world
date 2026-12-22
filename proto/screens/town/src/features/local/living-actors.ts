@@ -73,6 +73,7 @@ const RADIUS_M = 220;
 const PROP_GAP_M = 18;
 const CLEAR_M = 20;
 const ZOOM_AT = 16.5;
+const ZOOM_IN_MAX = 3;
 const ZOOM_STREET = 16;
 const STREET_BIRDS = 3;
 const FLOCK_BIRDS = 8;
@@ -153,9 +154,9 @@ function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }
 
-function spriteScale(zoom: number): number {
-  if (zoom === ZOOM_AT) return 1;
-  if (zoom > ZOOM_AT) return clamp(1 - (zoom - ZOOM_AT) * 0.14, 0.72, 1);
+export function spriteScale(zoom: number): number {
+  // 확대하면 건물·길과 같은 비율로 커진다
+  if (zoom >= ZOOM_AT) return Math.min(ZOOM_IN_MAX, 2 ** (zoom - ZOOM_AT));
   return clamp(1 - (ZOOM_AT - zoom) * 0.22, 0.52, 1);
 }
 

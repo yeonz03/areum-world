@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import * as gl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { createPortal } from "react-dom";
 import { DROPOFF_KIND_META, type BinPosition, type OfficialMarker, type Point } from "@/domain/bins";
-import type { MergedDropoff } from "@/domain/binMarkers";
+import { metersBetween, type MergedDropoff } from "@/domain/binMarkers";
 import type { TownLevel } from "@/domain/townLevel";
 import { destroyLivingActors, initLivingActors, setActorBins, setActorsLevel, setActorsVisible } from "./living-actors";
 import { buildCozy3DStyle, type MapViewMode } from "./cozy3dStyle";
@@ -12,6 +12,7 @@ import { buildCozyDecorData } from "./cozy3dDecor";
 import { applyMapDiorama } from "./map-diorama-style";
 import { buildCleanVectorStyle, buildWalkingHaloGeoJson } from "./mapStyles";
 import { BinBadge, ROAD_NOTICE, STATION_NOTICE } from "./BinBadge";
+import { TownOverlay, type TownGrowth } from "./TownOverlay";
 
 const CLUSTER_RADIUS_PX = 48;
 export type { MapViewMode } from "./cozy3dStyle";
@@ -53,6 +54,11 @@ export interface BinMapProps {
   onSelectPreviewLevel: (level: TownLevel | null) => void;
   onOpenAtlas: () => void;
   onOpenHelp: () => void;
+  coarse: boolean;
+  settled: boolean;
+  growth: TownGrowth;
+  onLocate: () => void;
+  onClearOfficial: () => void;
 }
 
 function styleFor({ position, defaultCenter, viewMode, activeLevel }: BinMapProps) {
@@ -155,6 +161,7 @@ export default function BinMap(props: BinMapProps) {
   const currentMode = useRef(viewMode);
   const host = useRef<HTMLDivElement>(null);
   const mapRef = useRef<gl.Map | null>(null);
+  const [map, setMap] = useState<gl.Map | null>(null);
   const [error, setError] = useState(false);
   const [wide, setWide] = useState(false);
   const [selected, setSelected] = useState<number>();
@@ -185,12 +192,14 @@ export default function BinMap(props: BinMapProps) {
         ...camera(initial.viewMode === "cozy3d", initial.viewMode === "cozy3d" ? 16.5 : (initial.position ? STREET_ZOOM : DISTRICT_ZOOM)),
       });
       mapRef.current = map;
+      setMap(map);
       if (stageRef.current) initLivingActors(map, stageRef.current);
       map.on("error", () => setError(true));
       map.addControl(new gl.NavigationControl({ showCompass: false }));
       return () => {
         destroyLivingActors();
         mapRef.current = null;
+        setMap(null);
         map.remove();
       };
     } catch {
@@ -231,8 +240,9 @@ export default function BinMap(props: BinMapProps) {
     currentMode.current = viewMode;
     const cozy = viewMode === "cozy3d";
     const nearest = cozy ? nearbyBins(map, latest.current.markers)[0] : undefined;
+    const me = latest.current.position;
     const target = {
-      center: nearest ? [nearest.lng, nearest.lat] as [number, number] : map.getCenter(),
+      center: me ? [me.lon, me.lat] as [number, number] : nearest ? [nearest.lng, nearest.lat] as [number, number] : map.getCenter(),
       ...camera(cozy, cozy ? 16.5 : map.getZoom()),
     };
     map.setStyle(styleFor(latest.current), { diff: false });
@@ -361,7 +371,7 @@ export default function BinMap(props: BinMapProps) {
     if (!cozy) return;
     applyMapDiorama(map, activeLevel);
     const nearest = nearbyBins(map, markers)[0];
-    if (!nearest || map.getBounds().contains([nearest.lng, nearest.lat])) return;
+    if (!nearest || latest.current.position || map.getBounds().contains([nearest.lng, nearest.lat])) return;
     const zoom = map.getZoom() < 16 ? 16.5 : map.getZoom();
     const target = { center: [nearest.lng, nearest.lat] as [number, number], ...camera(true, zoom) };
     if (reducedMotion()) map.jumpTo(target);
@@ -372,6 +382,24 @@ export default function BinMap(props: BinMapProps) {
     const map = mapRef.current;
     if (map && viewMode === "cozy3d") updateDecor(map, latest.current);
   }, [markers, activeLevel, viewMode]);
+
+  // 3D의 수거 정류장 그림은 지도 위에 떠 있어서, 누르면 그 자리의 수거함을 고른 것으로 친다.
+  function pickStation(event: MouseEvent) {
+    const station = (event.target as Element).closest('button[aria-label="여기가 수거 정류장이야."]');
+    const map = mapRef.current;
+    if (!station || !map || editing || official) return;
+    const box = station.getBoundingClientRect(), frame = map.getContainer().getBoundingClientRect();
+    const spot = map.unproject([box.left + box.width / 2 - frame.left, box.bottom - frame.top]);
+    pickNearest({ lat: spot.lat, lon: spot.lng });
+  }
+  function pickNearest(from: Point) {
+    let best: number | undefined, near = Infinity;
+    markers.forEach((marker, i) => {
+      const d = metersBetween(from, marker);
+      if (d < near) { near = d; best = i; }
+    });
+    setSelected(best);
+  }
 
   return <>
     {focused && createPortal(<div className="bin-popup">
@@ -388,11 +416,18 @@ export default function BinMap(props: BinMapProps) {
       </>}
     </div>, content)}
     {error && <span role="status">지도를 모두 표시하지 못했어요. 역 검색과 목록을 이용해 주세요.</span>}
-    <div className={`bin-map-wrap${viewMode === "cozy3d" ? " is-cozy3d" : ""}${wide ? " is-worldmap" : ""}`}>
+    <div className={`bin-map-wrap${viewMode === "cozy3d" ? " is-cozy3d" : ""}${wide ? " is-worldmap" : ""}${focused && position ? " has-walk" : ""}`}>
       <div className="bin-map" aria-label="서울 수거함 지도" ref={host} hidden={error && !mapRef.current} />
-      <div className="diorama-stage" ref={stageRef} />
+      <div className="diorama-stage" ref={stageRef} onClickCapture={pickStation} />
       <div className="map-petal-layer" aria-hidden="true" style={{ pointerEvents: "none" }} ref={petals} />
       <Controls {...props} />
+      <TownOverlay map={map} cozy={viewMode === "cozy3d"} home={position} coarse={props.coarse} settled={props.settled}
+        target={focused} place={focused && {
+          name: "count" in focused ? focused.label : focused.title,
+          note: focused.precision === "station" ? STATION_NOTICE : focused.precision === "road" ? ROAD_NOTICE : undefined,
+        }} growth={props.growth} onLocate={props.onLocate}
+        onNearest={markers.length && !editing ? () => pickNearest(position ?? defaultCenter) : null}
+        onClear={() => { setSelected(undefined); if (official) props.onClearOfficial(); }} />
     </div>
   </>;
 }

@@ -45,7 +45,9 @@ export function TownPopups({ open, onClose, aw, realLevel, onPreviewLevel }: Tow
       ) : (
         <>
           <ol className="help-list">
-            <li>지도에서 <b>3D 우리 동네</b>를 누르면 같은 동네를 입체로 볼 수 있어요.</li>
+            <li>처음에는 내 위치 가까이의 <b>3D 우리 동네</b>가 보여요. <b>기본 지도</b>를 누르면 수거함을 넓게 볼 수 있어요.</li>
+            <li>수거함을 누르면 내 위치에서 걸어가는 길이 보여요.</li>
+            <li>분리배출을 한 번 할 때마다 내 주변에 나무가 한 그루 자라요.</li>
             <li>배출 기록이 쌓이면 Lv.1부터 Lv.5까지 성장해요. 미리 봐도 내 레벨(Lv.{realLevel})은 바뀌지 않아요.</li>
           </ol>
           <fieldset className="help-preview">
@@ -55,7 +57,7 @@ export function TownPopups({ open, onClose, aw, realLevel, onPreviewLevel }: Tow
             ))}
             <button type="button" className="chip on" onClick={() => preview(null)}>내 레벨로</button>
           </fieldset>
-          <p className="help-attribution">지도 출처: OpenFreeMap · OpenStreetMap · MapLibre</p>
+          <p className="help-attribution">지도 출처: OpenFreeMap · OpenStreetMap · MapLibre · 길찾기: FOSSGIS</p>
         </>
       )}
     </BottomSheet>

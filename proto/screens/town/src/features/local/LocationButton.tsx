@@ -1,11 +1,17 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { autoLocate } from "@/domain/autoLocate";
 import {
-  createLocationFlow, locationPromptState, type LocationPermission, type LocationPrompt,
+  createLocationFlow, LATER_KEY, locationPromptState, type LocationPermission, type LocationPrompt,
 } from "@/domain/locateUser";
 
-export function LocationButton({ locating, retry, measure, manual }: {
-  locating: boolean; retry: boolean; measure: () => void; manual: () => void;
+const AGREED_KEY = "areum.location.agreed";
+const session = (key: string) => { try { return sessionStorage.getItem(key) === "1"; } catch { return false; } };
+
+export function LocationButton({ locating, retry, measure, manual, request, onSettled }: {
+  locating: boolean; retry: boolean; measure: (auto?: boolean) => void; manual: () => void;
+  /** 0이면 들어왔을 때 한 번 알아서 찾고, 지도에서 [내 위치 찾기]를 누를 때마다 1씩 는다. */
+  request: number; onSettled: () => void;
 }) {
   const [isPhone] = useState(() => window.matchMedia?.("(pointer: coarse)").matches ||
     /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
@@ -37,6 +43,20 @@ export function LocationButton({ locating, retry, measure, manual }: {
     };
   }, [isPhone]);
 
+  useEffect(() => {
+    let active = true;
+    const asked = navigator.permissions?.query({ name: "geolocation" }).then(({ state }) => state);
+    void (asked ?? Promise.resolve("unknown" as const)).catch(() => "unknown" as const).then(state => {
+      if (!active) return;
+      if (request > 0) return setDialog(flow.start(locationPromptState({ isPhone, permission: state }), measure));
+      const next = autoLocate({ isPhone, permission: state, agreed: session(AGREED_KEY), later: session(LATER_KEY), hasPosition: retry });
+      if (next === "measure") measure(true);
+      else if (next === "ask") setDialog(flow.start("ask", measure));
+      else onSettled();
+    });
+    return () => { active = false; };
+  }, [request]);
+
   const open = dialog !== "none";
   useLayoutEffect(() => {
     if (!open) return;
@@ -52,6 +72,8 @@ export function LocationButton({ locating, retry, measure, manual }: {
 
   function choose(action: Parameters<typeof flow.choose>[0]) {
     setDialog("none");
+    if (action !== "measure") onSettled();
+    else try { sessionStorage.setItem(AGREED_KEY, "1"); } catch { /* private mode */ }
     flow.choose(action, measure, manual);
   }
 
@@ -84,7 +106,7 @@ export function LocationButton({ locating, retry, measure, manual }: {
             }
           }}>
           <h2 id={title} className="qmodal-title">{dialog === "ask" ? "가까운 분리수거통을 찾으려면 위치가 필요해요" : "설정에서 위치를 허용해 주세요"}</h2>
-          {dialog === "ask" && <div>현재 위치로 기기에서 수거함까지의 거리를 계산해요. 이 앱은 측정한 좌표를 저장하거나 서버에 보내지 않아요. 기기에서 위치를 찾지 못하면 외부 서비스로 IP 기반 위치를 추정할 수 있어요.</div>}
+          {dialog === "ask" && <div>현재 위치로 기기에서 수거함까지의 거리를 계산해요. 이 앱은 측정한 좌표를 저장하지 않아요. 수거함을 눌러 걸어가는 길을 볼 때만 외부 길찾기 서비스에 내 위치를 보내요. 기기에서 위치를 찾지 못하면 외부 서비스로 IP 기반 위치를 추정할 수 있어요.</div>}
           <div className="qmodal-actions">
             <button type="button" className="btn pri" onClick={() => choose("measure")}>
               {dialog === "ask" ? "위치 허용하고 찾기" : "다시 시도"}
