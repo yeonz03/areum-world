@@ -10,7 +10,7 @@ export function locationPromptState({ isPhone, permission }: {
   return permission === "denied" ? "denied-help" : "ask";
 }
 
-const LATER_KEY = "areum.location.later";
+export const LATER_KEY = "areum.location.later";
 export function createLocationFlow() {
   let later = false;
   try { later = sessionStorage.getItem(LATER_KEY) === "1"; } catch { /* private mode */ }

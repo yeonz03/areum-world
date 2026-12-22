@@ -546,33 +546,84 @@ export function mascotSprite(): Frames {
   })
 }
 
-export function groundPixelPattern(): ImageData {
-  return pattern('#E2F0D5', p => {
+const GROUND = { 1: ['#CDCDC9', '#C0C0BC', '#DBDAD4'], 2: ['#E4E1C8', '#D8D5B8', '#F3EDD8'], 3: ['#DDF0CB', '#D0E8BB', '#FFF8E8'], 4: ['#C6EAA8', '#B6E096', '#FFF8E8'], 5: ['#B0E48A', '#9FDA78', '#FFF3B0'] } as const
+const PARK = { 1: ['#B7BBB1', '#ABAFA5'], 2: ['#CDD8A6', '#C1CD98'], 3: ['#BCE49A', '#B0DB8D'], 4: ['#9EDA7B', '#90D06D'], 5: ['#8AD269', '#7CC85C'] } as const
+
+export function groundPixelPattern(lv: TownLv): ImageData {
+  const [base, shade, spot] = GROUND[lv]
+  return pattern(base, p => {
     for (let y = 1; y < 32; y += 5) {
-      for (let x = y % 8; x < 31; x += 8) dot(p, '#D8E9CA', x, y, 2, 1)
+      for (let x = y % 8; x < 31; x += 8) dot(p, shade, x, y, 2, 1)
     }
-    dot(p, '#FFF8E8', 5, 8, 2)
-    dot(p, '#FFF8E8', 24, 13, 2)
-    dot(p, '#FFF8E8', 13, 28, 2)
+    dot(p, spot, 5, 8, 2)
+    dot(p, spot, 24, 13, 2)
+    dot(p, spot, 13, 28, 2)
   })
 }
 
 export function parkPixelPattern(lv: TownLv): ImageData {
-  return pattern('#BCE49A', p => {
-    for (let i = 0; i < 16; i++) dot(p, '#B0DB8D', (i * 11) % 31, (i * 7) % 31, 2)
+  return pattern(PARK[lv][0], p => {
+    for (let i = 0; i < 16; i++) dot(p, PARK[lv][1], (i * 11) % 31, (i * 7) % 31, 2)
     if (lv >= 3) {
       flowerColors.forEach((color, i) => dot(p, color, 5 + 10 * i, [12, 25, 5][i], 2))
     }
   })
 }
 
-export function waterPixelPattern(): ImageData {
-  return pattern('#8CD9E8', p => {
+/** 큰길 양옆에 이어지는 꽃길 */
+export function flowerEdgePattern(): ImageData {
+  return pattern('#79C765', p => {
+    for (let i = 0; i < 10; i++) dot(p, '#5FB255', (i * 13) % 30, (i * 19) % 30, 2)
+    const petals = ['#F58FB0', '#FFFEF1', '#FFDA72', '#B78BE8']
+    petals.forEach((color, i) => {
+      const x = [1, 17, 9, 24][i], y = [2, 6, 18, 22][i]
+      dot(p, color, x, y + 2, 8, 4)
+      dot(p, color, x + 2, y, 4, 8)
+      dot(p, i === 2 ? '#E0913A' : '#EDB53C', x + 3, y + 3, 2)
+    })
+  })
+}
+
+/** 땅에 놓는 작은 것들: 꽃 무더기 셋, 새싹, 쓰레기 둘 */
+export function groundSprite(k: 'pink' | 'white' | 'violet' | 'sprout' | 'bag' | 'can'): ImageData {
+  const p = canvas(24, 22)
+  if (k === 'bag') {
+    dot(p, '#36495833', 2, 18, 20, 3)
+    for (const [x, y, w, h] of [[7, 1, 4, 5], [13, 1, 4, 5], [9, 5, 6, 3], [5, 8, 14, 2], [3, 10, 18, 9]]) dot(p, ink, x, y, w, h)
+    dot(p, '#F4F1E6', 8, 2, 2, 3); dot(p, '#F4F1E6', 14, 2, 2, 3)
+    dot(p, '#E8685A', 10, 6, 4, 1)
+    dot(p, '#F4F1E6', 6, 9, 12, 2); dot(p, '#F4F1E6', 4, 11, 16, 7)
+    dot(p, '#D3CFC0', 15, 11, 5, 7); dot(p, '#D3CFC0', 4, 16, 16, 2)
+    dot(p, '#8FBF9B', 8, 12, 6, 3)
+  } else if (k === 'can') {
+    dot(p, '#36495833', 2, 17, 20, 3)
+    dot(p, ink, 3, 11, 10, 7); dot(p, '#E8685A', 4, 12, 7, 5); dot(p, '#E9EDF0', 11, 12, 1, 5)
+    dot(p, ink, 14, 6, 6, 12); dot(p, ink, 15, 3, 4, 3); dot(p, '#A9D6EE', 15, 7, 4, 10); dot(p, '#FFFEF1', 15, 10, 4, 3)
+  } else if (k === 'sprout') {
+    dot(p, '#36495822', 5, 18, 14, 3)
+    dot(p, '#4F9A55', 11, 9, 2, 10)
+    dot(p, '#4F9A55', 3, 5, 8, 5); dot(p, '#8DD57A', 3, 4, 7, 4); dot(p, '#8DD57A', 6, 8, 5, 2)
+    dot(p, '#4F9A55', 13, 3, 8, 5); dot(p, '#A9E58C', 14, 2, 7, 4); dot(p, '#A9E58C', 13, 6, 5, 2)
+  } else {
+    const petal = { pink: '#F58FB0', white: '#FFFEF1', violet: '#B78BE8' }[k]
+    dot(p, '#36495822', 2, 18, 20, 3)
+    dot(p, '#4F9A55', 2, 13, 20, 6); dot(p, '#6DBB62', 4, 11, 16, 6)
+    for (const [x, y] of [[2, 8], [9, 3], [16, 8], [9, 11]]) {
+      dot(p, shade(petal, 0.82), x, y + 1, 7, 5); dot(p, petal, x, y + 1, 7, 3); dot(p, petal, x + 1, y, 5, 5)
+      dot(p, '#F2B632', x + 2, y + 1, 3, 2)
+    }
+  }
+  return p.getImageData(0, 0, 24, 22)
+}
+
+export function waterPixelPattern(lv: TownLv): ImageData {
+  const wave = lv === 1 ? '#A9BCC4' : '#9FDFEC'
+  return pattern(lv === 1 ? '#9AAFB8' : '#8CD9E8', p => {
     for (let y = 3; y < 32; y += 8) {
       const x = (y * 3) % 28
-      dot(p, '#9FDFEC', x, y, 2, 1)
-      dot(p, '#9FDFEC', x + 2, y - 1, 2, 1)
-      dot(p, '#9FDFEC', (x + 14) % 30, y + 3, 2, 1)
+      dot(p, wave, x, y, 2, 1)
+      dot(p, wave, x + 2, y - 1, 2, 1)
+      dot(p, wave, (x + 14) % 30, y + 3, 2, 1)
     }
   })
 }

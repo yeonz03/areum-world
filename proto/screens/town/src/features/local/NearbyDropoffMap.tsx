@@ -8,6 +8,7 @@ import { cityDropoffs } from "@/domain/binMarkers";
 import { formatLocateAccuracy, formatNearbyDistance, isCoarseFix, locateUser, type LocateFix } from "@/domain/locateUser";
 import type { TownLevel } from "@/domain/townLevel";
 import type { MapViewMode } from "./BinMap";
+import type { TownGrowth } from "./TownOverlay";
 import { matchLocalStations } from "@/domain/stationSearch";
 import "./bins.css";
 import { BinBadge, ROAD_NOTICE, STATION_NOTICE } from "./BinBadge";
@@ -31,6 +32,7 @@ export interface NearbyDropoffMapProps {
   onOpenAtlas: () => void;
   onOpenHelp: () => void;
   belowMap?: ReactNode;
+  growth: TownGrowth;
 }
 
 export function NearbyDropoffMap({ belowMap, ...props }: NearbyDropoffMapProps) {
@@ -44,6 +46,8 @@ export function NearbyDropoffMap({ belowMap, ...props }: NearbyDropoffMapProps) 
   const [online, setOnline] = useState(navigator.onLine);
   const [notice, setNotice] = useState("");
   const [locating, setLocating] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const [locateRequest, setLocateRequest] = useState(0);
   const measuring = useRef<AbortController | null>(null);
   const [retry, setRetry] = useState(0);
   const [loaded, setLoaded] = useState<{ position: BinPosition; result: BinResults }>();
@@ -114,7 +118,7 @@ export function NearbyDropoffMap({ belowMap, ...props }: NearbyDropoffMapProps) 
       ? "직접 고른 위치로 바꿨어요." : next.hint ?? "");
   }
 
-  async function measure() {
+  async function measure(auto = false) {
     measuring.current?.abort();
     const ctrl = new AbortController();
     measuring.current = ctrl;
@@ -124,7 +128,7 @@ export function NearbyDropoffMap({ belowMap, ...props }: NearbyDropoffMapProps) 
     setNotice("기기에서 위치를 확인하고 있어요.");
     const fix = await locateUser({
       signal: ctrl.signal,
-      skipIp: !!position,
+      skipIp: auto || !!position,
       ipNoticeSeen: false,
       onNotice: setNotice,
       onRefining: candidate => {
@@ -137,6 +141,7 @@ export function NearbyDropoffMap({ belowMap, ...props }: NearbyDropoffMapProps) 
       },
     });
     if (ctrl.signal.aborted) return;
+    setSettled(true);
     setPreview(undefined);
     setLocating(false);
     if (!fix.ok) setNotice(fix.message);
@@ -160,6 +165,7 @@ export function NearbyDropoffMap({ belowMap, ...props }: NearbyDropoffMapProps) 
       <Suspense fallback={<p role="status">지도를 열고 있어요.</p>}>
         <BinMap {...props} position={outside && (editing || position?.source !== "gps") ? null : position}
           markers={markers} editing={editing} official={official}
+          coarse={coarse} settled={settled || !!position} onLocate={() => setLocateRequest(n => n + 1)} onClearOfficial={() => setOfficial(null)}
           onPick={({ lat, lon }) => apply({ source: "manual", lat, lon })} />
       </Suspense>
       {belowMap}
@@ -173,16 +179,16 @@ export function NearbyDropoffMap({ belowMap, ...props }: NearbyDropoffMapProps) 
         setLoaded(undefined);
         setRetry(n => n + 1);
       }}>데이터 다시 받기</button>}
-      {position && <div>{formatLocateAccuracy(position.source, accuracy)}</div>}
       {notice && <div role="status">{notice}</div>}
       <div className="row">
         <LocationButton locating={locating} retry={!!position || !!notice} measure={measure}
+          request={locateRequest} onSettled={() => setSettled(true)}
           manual={() => { setOfficial(null); setEditing(true); }} />
         <button type="button" className={`btn${coarse || outside ? " pri" : ""}`} aria-pressed={editing}
           onClick={() => { if (locating) stopMeasurement(); setOfficial(null); setEditing(!editing); }}>{editing ? "위치 선택 취소" : "지도에 직접 찍기"}</button>
         {pin.previous !== undefined && <button type="button" className="btn" onClick={() => apply("undo")}>위치 되돌리기</button>}
       </div>
-      {!position && <small>기기 측정에 실패하면 외부 서비스로 IP 기반 위치를 추정해요.</small>}
+      <small>기기 측정에 실패하면 외부 서비스로 IP 기반 위치를 추정해요.{coarse && " 지금은 대략 위치라 실제와 다를 수 있어요."}</small>
       <details>
         <summary>서울 주요 역 검색</summary>
         <input type="search" className="input-box" aria-label="역 이름" placeholder="역 이름을 입력해 주세요"

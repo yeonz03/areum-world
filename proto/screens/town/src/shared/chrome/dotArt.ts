@@ -1,6 +1,7 @@
 // 도트 그림은 proto/screens/guide(icons.js, sprites.js)와 home(sprites.js)의 격자를 그대로 옮겼다.
 // 이미지 파일 대신 SVG로 그려서 dist/ 상대 경로에 의존하지 않는다.
 export const ICON_GRIDS = {
+  back: ["....oo", "...oo.", "..oo..", ".oo...", "..oo..", "...oo.", "....oo"],
   cam: ["...oooo...", "oooo..oooo", "o........o", "o...oo...o", "o..o..o..o", "o...oo...o", "o........o", "oooooooooo"],
   book: ["ooo....ooo", "o..oooo..o", "o...oo...o", "o...oo...o", "o...oo...o", "o...oo...o", "o..oooo..o", "oooo..oooo"],
   house: ["....oo....", "...oooo...", "..oo..oo..", ".oo....oo.", "oo......oo", ".o......o.", ".o..oo..o.", ".o..oo..o.", ".oooooooo."],
