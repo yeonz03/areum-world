@@ -8,6 +8,7 @@ export const ICONS = {
   gear:   ['....oo....', '.oo.oo.oo.', '.oooooooo.', '..oo..oo..', 'ooo....ooo', 'ooo....ooo', '..oo..oo..', '.oooooooo.', '.oo.oo.oo.', '....oo....'],
   back:   ['...oo', '..oo.', '.oo..', 'oo...', '.oo..', '..oo.', '...oo'],
   check:  ['......o', '.....oo', 'o...oo.', 'oo.oo..', '.ooo...', '..o....'],
+  search: ['..oooo....', '.o....o...', 'o......o..', 'o......o..', 'o......o..', '.o....o...', '..oooooo..', '.......oo.', '........oo'],
   next:   ['.o...', '.oo..', '.ooo.', '.oooo', '.ooo.', '.oo..', '.o...'],
 };
 

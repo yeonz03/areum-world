@@ -1,4 +1,4 @@
-// 자주 나오는 쓰레기 예시 (API 없이 3D만 보기 위한 고정 데이터). 분석 결과와 같은 형식.
+// 자주 버리는 물건 9가지: 부품까지 나눠 정리한 자료. 입체 도감(G1)과 배출 방법(G3)이 함께 쓴다.
 // action: 분해 동작 (catalog-logic.js ACTIONS). keep = 떼지 않고 몸통과 함께 버린다
 const P = (id, name, material, category, role, color, howTo, quip = '', action = 'drop') => ({ id, name, material, category, role, color, howTo, quip, action });
 
@@ -7,8 +7,8 @@ export const EXAMPLES = [
     item: '투명 페트병', fill: 'water', shape: 'bottle', color: '#cfe8f3',
     summary: '몸통·뚜껑은 투명 페트병함, 라벨만 떼서 비닐류로.',
     parts: [
-      P('body', '몸통', 'PET 투명', '플라스틱', 'body', '#cfe8f3', '내용물을 비우고 헹군 뒤 뚜껑을 열고 눕혀서 납작하게 밟고, 뚜껑을 다시 닫아 투명 페트병 전용함에.', '납작하게 밟아서 줘! 그래야 많이 들어가.', 'crush'),
-      P('cap', '뚜껑', 'PP', '플라스틱', 'cap', '#2f6fe0', '밟을 때는 열어 두었다가, 밟은 뒤 몸통에 다시 닫아서 함께 배출.', '뚜껑은 밟고 나서 꽉 닫아서 같이 와~', 'keep'),
+      P('body', '몸통', 'PET 투명', '투명 페트병', 'body', '#cfe8f3', '내용물을 비우고 헹군 뒤 뚜껑을 열고 눕혀서 납작하게 밟고, 뚜껑을 다시 닫아 투명 페트병 전용함에.', '납작하게 밟아서 줘! 그래야 많이 들어가.', 'crush'),
+      P('cap', '뚜껑', 'PP', '투명 페트병', 'cap', '#2f6fe0', '밟을 때는 열어 두었다가, 밟은 뒤 몸통에 다시 닫아서 함께 배출.', '뚜껑은 밟고 나서 꽉 닫아서 같이 와~', 'keep'),
       P('label', '라벨', 'PP 필름', '비닐류', 'label', '#ff9a3c', '절취선을 따라 떼어 비닐류로.', '라벨은 나한테! 안 떼면 몸통도 재활용 안 돼.', 'peel'),
     ],
   },

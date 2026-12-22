@@ -6,7 +6,10 @@ import { openItem, itemUrl, openedNote, quickGuide, quickCardHTML } from './hand
 import { paintSprites, sayHTML, tagHTML, binSvg, tagColors } from './sprites.js';
 import { REGIONS } from './rules-data.js';
 import { findZone, createGuideRegion } from './regions.js';
-import { binPlan } from './schedule.js';
+import { binPlan, todayLine, whenText } from './schedule.js';
+import { findItems, sourceOf } from './all-items.js';
+import { tabsOf, tabOf } from './catalog-logic.js';
+import { icoHTML } from './icons.js';
 
 paintSprites();
 const $ = (id) => document.getElementById(id);
@@ -18,24 +21,10 @@ const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; retur
 // 기준 지역: 설정의 기본 지역, 없으면 G4에서 직접 고른 지역 (읽기만 한다)
 const where = findZone(REGIONS, createGuideRegion(localStorage, REGIONS).base());
 const regionName = (f) => `${f.region.name}${f.region.zones.length > 1 ? ` ${f.zone.name}` : ''}`; // 구 전체가 같으면 구 이름만
-const whenText = (p) => p.anytime ? '지금 바로'
-  : `${p.offset === 0 ? '오늘' : p.offset === 1 ? `내일(${p.day})` : `${p.day}요일`} ${p.from}부터`;
-
-function todayLine(plan) {
-  const known = plan.filter((p) => p.kind);
-  if (!known.length) return '';
-  const today = known.filter((p) => p.offset === 0);
-  if (today.length === known.length) {
-    const times = new Set(today.map((p) => (p.anytime ? '지금 바로' : p.from)));
-    if (times.size === 1) { const t = [...times][0]; return t === '지금 바로' ? '지금 바로 모두 내놓을 수 있어요.' : `오늘 ${t}부터 모두 내놓을 수 있어요.`; }
-    return '오늘 모두 내놓을 수 있어요.';
-  }
-  if (!today.length) {
-    const soon = known.reduce((a, b) => (b.offset < a.offset ? b : a));
-    return `오늘은 내놓는 날이 아니에요. 가장 빠른 날은 ${whenText(soon)}예요.`;
-  }
-  const names = today.map((p) => p.category).join('·');
-  return `오늘은 ${names}만 내놓을 수 있어요.`;
+// 고른 칩이 옆으로 밀려나 있으면 보이는 자리로 (세로 스크롤은 건드리지 않는다)
+function centerChip(nav) {
+  const on = nav.querySelector('[aria-pressed="true"]');
+  if (on) nav.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - nav.getBoundingClientRect().left - nav.clientWidth / 2;
 }
 
 function render() {
@@ -45,6 +34,7 @@ function render() {
   history.replaceState(null, '', itemUrl(index, { part: partId, fromHome: opened.fromHome }));
 
   document.querySelectorAll('#chips button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.i) === index)));
+  centerChip($('chips'));
   $('parts').innerHTML = [`<button class="chipbtn" type="button" data-part="" aria-pressed="${!partId}">품목 전체</button>`,
     ...item.parts.map((p) => `<button class="chipbtn" type="button" data-part="${esc(p.id)}" aria-pressed="${p.id === partId}">${esc(p.name)}</button>`)].join('');
 
@@ -54,16 +44,15 @@ function render() {
     ? `${subject}${josa(subject, '은', '는')} ${g.bins[0]}에 버려요`
     : `${subject}${josa(subject, '은', '는')} ${g.bins.length}곳에 나눠 버려요`;
   const plan = where ? binPlan(where.zone, g.bins, new Date()) : g.bins.map((category) => ({ category }));
-  $('answer-today').textContent = where ? todayLine(plan) : '';
+  const { text: today, saysTime } = todayLine(plan); // 위 한 줄에 시각이 나오면 통마다 같은 시각을 또 쓰지 않는다
+  $('answer-today').textContent = where ? today : '';
   $('answer-today').hidden = !where;
   $('answer-today').classList.toggle('wait', !!where && !plan.some((p) => p.kind && p.offset === 0));
-  // 위 한 줄에 '오늘 ○시부터 모두'가 나오면 줄마다 같은 시간을 또 쓰지 않는다
-  const sameTime = /모두 내놓을 수 있어요/.test($('answer-today').textContent) && !/^오늘 모두/.test($('answer-today').textContent);
   const tipsOf = (cat) => g.cautions.find((c) => c.category === cat)?.items ?? [];
   $('bins').innerHTML = plan.map((p) => {
     const { bg, fg } = tagColors(p.category);
     const names = g.steps.filter((s) => s.category === p.category).map((s) => s.name).join(' · ');
-    const when = !where || sameTime ? '' : p.kind
+    const when = !where || saysTime ? '' : p.kind
       ? `<span class="when ${p.offset === 0 ? 'now' : ''}">${esc(whenText(p))}</span>`
       : '<span class="when">요일 정보 없음</span>';
     const [tip, ...more] = tipsOf(p.category); // 가장 중요한 한 줄은 바로, 나머지는 그 통의 [더 보기]로
@@ -79,15 +68,34 @@ function render() {
     </li>`;
   }).join('');
   $('answer-region').innerHTML = where
-    ? `<span>${esc(regionName(where))} 기준${where.region.sample ? ' <span class="demo-tag">시연용 예시</span>' : ''}</span><a class="linkbtn" href="rules.html">지역 규칙 보기</a>`
+    ? `<span>${esc(regionName(where))} 기준</span><a class="linkbtn" href="rules.html">지역 규칙 보기</a>`
     : '<span>우리 동네를 고르면 언제 내놓을 수 있는지도 알려 줘요.</span><a class="linkbtn" href="rules.html">지역 고르기</a>';
 
   // 2) 부품을 골랐으면 그 통 친구가 한마디
   $('quip').innerHTML = partId && g.part.quip ? sayHTML(g.part.category, g.part.quip, esc) : '';
   $('quip').hidden = !$('quip').innerHTML;
 
+  backTo(tabOf(EXAMPLES, index));
   $('to-book').href = `catalog.html${itemUrl(index, { fromHome: opened.fromHome })}`;
 }
+
+// 위쪽 뒤로: 보던 품목의 분류 선반으로 (도감에 없는 분류면 첫 선반)
+const TAB_NAMES = tabsOf(EXAMPLES).map((t) => t.category);
+const backTo = (cat) => { $('top-back').href = TAB_NAMES.includes(cat) ? `catalog.html?tab=${encodeURIComponent(cat)}` : 'index.html'; };
+
+// 이름으로 찾기: 도감 품목 + 홈 품목 (all-items.js)
+const SHOW = 8;
+let hits = [];
+function showFound() {
+  const q = $('find').value.trim();
+  hits = findItems(q, EXAMPLES);
+  $('found').innerHTML = !q ? '' : hits.length
+    ? `<ul class="find-list pbox">${hits.slice(0, SHOW).map((h) => `<li><a href="${esc(h.url)}"><span class="nm">${esc(h.name)}${h.material ? ` <span class="muted">${esc(h.material)}</span>` : ''}</span><span class="to">${esc(h.bin)}</span>${icoHTML('next')}</a></li>`).join('')}</ul>${hits.length > SHOW ? `<p class="caption find-more">${hits.length - SHOW}개 더 있어요. 이름을 더 적어 보세요.</p>` : ''}`
+    : '<div class="card pbox find-none"><p>찾는 품목이 없어요. 다른 이름으로 찾거나 사진으로 알아보세요.</p><a class="linkbtn" href="../home/">사진으로 판별하기</a></div>';
+  $('found-say').textContent = !q ? '' : hits.length ? `품목 ${hits.length}개` : '찾는 품목이 없어요.';
+}
+$('find').addEventListener('input', showFound);
+$('find').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && hits.length) location.href = hits[0].url; });
 
 $('chips').innerHTML = EXAMPLES.map((e, i) => `<button class="chipbtn" type="button" data-i="${i}">${esc(e.item)}</button>`).join('');
 $('chips').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) { index = Number(b.dataset.i); partId = null; showItem(); render(); } });
@@ -105,14 +113,15 @@ function showItem() {
   $('opened').innerHTML = opened.missing ? (opened.fromHome ? '<a class="linkbtn" href="../home/">홈으로 돌아가기</a>' : '') : openedNote(opened, EXAMPLES[index].item, esc);
   $('opened').classList.remove('quick-card');
   $('opened').hidden = !$('opened').innerHTML;
-  $('chips-cap').firstChild.textContent = '품목 고르기 ';
 }
 if (opened.missing) {
   itemOnly().forEach((el) => { el.hidden = true; });
-  $('opened').innerHTML = quickCardHTML(quickGuide(opened), opened, esc);
+  const g = quickGuide(opened);
+  const plan = where && g.category ? binPlan(where.zone, [g.category], new Date()) : [];
+  $('opened').innerHTML = quickCardHTML(g, { fromHome: opened.fromHome, today: todayLine(plan).text, wait: !plan.some((p) => p.kind && p.offset === 0), source: sourceOf(g.item, g.bin) }, esc);
+  backTo(g.category);
   $('opened').classList.add('quick-card');
   $('opened').hidden = false;
-  $('chips-cap').firstChild.textContent = '가이드 품목 보기 ';
   paintSprites($('opened'));
 } else {
   $('opened').innerHTML = openedNote(opened, EXAMPLES[index].item, esc);

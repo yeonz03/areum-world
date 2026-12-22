@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { kindOf, nextPutOut, binPlan } from '../schedule.js';
+import { kindOf, nextPutOut, binPlan, todayLine } from '../schedule.js';
+import { SEOUL } from '../seoul-data.js';
+import { EXAMPLES } from '../examples.js';
+import { binGuide } from '../bin-guide.js';
 import { REGIONS, SAMPLE_REGIONS } from '../rules-data.js';
 
 const zone = (id) => [...SAMPLE_REGIONS, ...REGIONS].flatMap((r) => r.zones).find((z) => z.id === id);
@@ -10,6 +13,7 @@ const MON = new Date(2026, 11, 14), TUE = new Date(2026, 11, 15), WED = new Date
 
 test('분류를 지역 규칙의 배출 종류로 묶는다', () => {
   for (const c of ['플라스틱', '캔류', '고철', '종이', '종이팩', '유리병', '스티로폼']) assert.equal(kindOf(c), 'recycle', c);
+  assert.equal(kindOf('투명 페트병'), 'pet');
   assert.equal(kindOf('비닐류'), 'vinyl');
   assert.equal(kindOf('일반쓰레기'), 'general');
   assert.equal(kindOf('음식물'), 'food');
@@ -94,4 +98,37 @@ test('양천구 목1동은 월·수·금, 해 진 뒤부터 내놓는다', () =>
   const rule = zone('yangcheon:목1동').rules.general;
   const next = nextPutOut(rule, THU);
   assert.deepEqual([next.offset, next.day, next.from], [1, '금', '해 진 뒤']);
+});
+
+test('오늘 한 줄: 통이 하나면 "모두"를 빼고, 시각을 이미 말했으면 알려 준다', () => {
+  const p = (category, offset, from) => ({ category, kind: 'x', offset, day: '수', from, anytime: false });
+  assert.deepEqual(todayLine([p('비닐류', 0, '저녁 6시')]), { text: '오늘 저녁 6시부터 내놓을 수 있어요.', saysTime: true });
+  assert.deepEqual(todayLine([p('플라스틱', 0, '저녁 6시'), p('비닐류', 0, '저녁 6시')]), { text: '오늘 저녁 6시부터 모두 내놓을 수 있어요.', saysTime: true });
+  assert.deepEqual(todayLine([p('플라스틱', 0, '저녁 6시'), p('일반쓰레기', 0, '저녁 8시')]), { text: '오늘 모두 내놓을 수 있어요.', saysTime: false });
+  assert.deepEqual(todayLine([p('플라스틱', 0, '저녁 6시'), p('비닐류', 2, '저녁 6시')]), { text: '오늘은 플라스틱만 내놓을 수 있어요.', saysTime: false });
+  assert.match(todayLine([p('비닐류', 1, '저녁 6시')]).text, /오늘은 내놓는 날이 아니에요.*내일\(수\) 저녁 6시부터/);
+  assert.deepEqual(todayLine([{ category: '전용', kind: null }]), { text: '', saysTime: false });
+});
+
+test('투명 페트병은 재활용품 날이 아니라 투명 페트병 날로 안내한다 (장안1동: 재활용 화·일, 페트 목)', () => {
+  const zone = SEOUL.flatMap((g) => g.zones).find((z) => z.id === 'dongdaemun:장안1동');
+  const TUE = new Date(2026, 11, 22);
+  const plan = binPlan(zone, binGuide(EXAMPLES.find((e) => e.item === '투명 페트병')).bins, TUE);
+  assert.deepEqual(plan.map((p) => [p.category, p.kind, p.day]), [['투명 페트병', 'pet', '목'], ['비닐류', 'vinyl', '목']]);
+  assert.match(todayLine(plan).text, /오늘은 내놓는 날이 아니에요.*목요일/);
+});
+
+test('공휴일 전날 쉬는 구는 그날을 건너뛴다 (용산구 페트병 목요일: 12/24·12/31이 모두 공휴일 전날)', () => {
+  const zone = SEOUL.find((g) => g.name === '용산구').zones[0];
+  const [pet] = binPlan(zone, ['투명 페트병'], new Date(2026, 11, 22));
+  assert.deepEqual([pet.offset, pet.day, pet.on], [16, '목', '1월 7일']);
+  assert.match(todayLine([pet]).text, /가장 빠른 날은 1월 7일\(목\) 저녁 6시부터/);
+  const petRow = weekGrid(zone, new Date(2026, 11, 22)).rows.find((r) => r.kind === 'pet');
+  assert.deepEqual(petRow.cells, Array(7).fill(false)); // 주간 달력도 같은 규칙
+});
+
+test('쉬는 날 규칙이 없는 구는 공휴일 전날에도 그대로 (장안1동 목요일 12/24)', () => {
+  const zone = SEOUL.flatMap((g) => g.zones).find((z) => z.id === 'dongdaemun:장안1동');
+  const [pet] = binPlan(zone, ['투명 페트병'], new Date(2026, 11, 22));
+  assert.deepEqual([pet.offset, pet.day, pet.on], [2, '목', undefined]);
 });

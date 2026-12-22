@@ -8,7 +8,7 @@ const at = (name) => EXAMPLES.find((e) => e.item === name);
 test('분류 탭은 몸통 분류 기준, 물건이 없는 분류는 뺀다', () => {
   const tabs = tabsOf(EXAMPLES);
   assert.deepEqual(Object.fromEntries(tabs.map((t) => [t.category, t.items])), {
-    플라스틱: [0, 2, 4], 비닐류: [6], 캔류: [1], 종이: [5, 8], 종이팩: [3], 유리병: [7],
+    플라스틱: [2, 4], '투명 페트병': [0], 비닐류: [6], 캔류: [1], 종이: [5, 8], 종이팩: [3], 유리병: [7],
   });
   const order = tabs.map((t) => TAB_ORDER.indexOf(t.category));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));

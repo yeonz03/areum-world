@@ -7,7 +7,7 @@ export const CAM_SVG = "<svg viewBox=\"0 0 10 8\" shape-rendering=\"crispEdges\"
 
 // 앱의 분류 이름 → 가이드의 분류 키. 고철·유리병은 가이드의 '캔·유리병'에 묶인다
 export const CAT_KEY = {
-  플라스틱: 'plastic', 비닐류: 'vinyl', 캔류: 'can', 고철: 'can', 종이: 'paper',
+  플라스틱: 'plastic', '투명 페트병': 'pet', 비닐류: 'vinyl', 캔류: 'can', 고철: 'can', 종이: 'paper',
   종이팩: 'carton', 유리병: 'can', 스티로폼: 'styro', 일반쓰레기: 'general', 음식물: 'food',
 };
 // 태그 바탕/글자색 (가이드 4장 '태그' 열)

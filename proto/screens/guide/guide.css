@@ -17,7 +17,12 @@ a.chipbtn { display: inline-flex; align-items: center; text-decoration: none; co
 .g-menu a[aria-current="page"] { background: var(--green); color: var(--ink); font-weight: 700; box-shadow: 0 -2px 0 var(--ol), 0 2px 0 var(--ol), -2px 0 0 var(--ol), 2px 0 0 var(--ol), inset 0 -3px 0 var(--green-d); }
 .playbar { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-3); }
 .playbar[hidden], .stepbox[hidden] { display: none; }
-.shelf-tag { padding: var(--sp-1) var(--sp-2); background: rgba(255, 255, 255, .92); color: var(--ink); font: 500 var(--fs-caption)/16px var(--f-ui); white-space: nowrap; box-shadow: 0 0 0 2px var(--ol); }
+.shelf-caps { position: absolute; left: var(--sp-3); right: var(--sp-3); bottom: var(--sp-3); display: flex; justify-content: space-between; gap: var(--sp-2); }
+.shelf-caps button { position: relative; min-height: 30px; padding: 0 var(--sp-3); border: 0; border-radius: 9px; background: rgb(255 255 253 / .88); color: var(--ink); font: 500 var(--fs-caption)/16px var(--f-ui); white-space: nowrap; cursor: pointer; pointer-events: auto; }
+.shelf-caps button:only-child { margin-left: auto; }
+.shelf-caps button::after { content: ''; position: absolute; inset: -8px 0; } /* 누르는 영역 46px */
+.shelf-caps button:active { background: var(--green-l); }
+.shelf-caps button:focus-visible { outline: 3px solid var(--green-t); outline-offset: 3px; }
 .g-summary { margin: 0; font: 500 var(--fs-head)/22px var(--f-ui); }
 .check:disabled { cursor: default; }
 .xp { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); font: 500 var(--fs-caption)/16px var(--f-ui); }
@@ -64,11 +69,10 @@ a.chipbtn { display: inline-flex; align-items: center; text-decoration: none; co
 .src dd { margin: 0; }
 
 
-/* 가이드 공통: 뒤로 가기, 홈에서 온 품목 안내, 시연용 예시 표시 */
+/* 가이드 공통: 뒤로 가기, 홈에서 온 품목 안내 */
 .back { flex: none; display: grid; place-items: center; width: 45px; height: 45px; margin: calc(-1 * var(--sp-3)) 0 calc(-1 * var(--sp-3)) -15px; color: var(--ink); text-decoration: none; }
 .opened p { margin: 0 0 var(--sp-2); }
 .opened .linkbtn { padding-left: 0; }
-.demo-tag { display: inline-block; margin-left: var(--sp-2); padding: 0 var(--sp-2); background: var(--yellow); color: var(--ink); font: 500 var(--fs-caption)/16px var(--f-ui); }
 a.ok.as-btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 
 /* 가이드 첫 화면 */
@@ -136,14 +140,13 @@ a.ok.as-btn { display: flex; align-items: center; justify-content: center; text-
 
 /* G3 간단 카드: 가이드에 없는 품목 (홈에서 바로) */
 .quick-card { display: flex; flex-direction: column; gap: var(--sp-3); }
-.quick-card .answer-h, .quick-card .sec { margin: 0; }
-.quick { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-2) var(--sp-4); margin: 0; }
-.quick dt { color: var(--sub); font: 500 var(--fs-head)/22px var(--f-ui); }
-.quick dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.quick-card .answer-h, .quick-card .sec, .quick-card .answer-today { margin: 0; }
+.quick-card .answer-bin { border-bottom: 0; padding-bottom: 0; }
 .quick-cautions { margin: 0; padding-left: var(--sp-6); }
 .quick-cautions li { margin: var(--sp-1) 0; }
 .quick-card .caption { margin: 0; }
-.quick-card .linkbtn { align-self: flex-start; padding-left: 0; }
+.quick-card .srclink { display: inline-block; padding: 14px 0; color: var(--sub); }
+.quick-card .caption:has(.srclink) { margin: calc(-1 * var(--sp-2)) 0; }
 #base-home + #base-pick + .linkbtn, #base-home .linkbtn { margin-top: var(--sp-3); }
 
 /* 배출 방법: 통마다 가장 중요한 주의 한 줄, 나머지는 접어 둔다 (2026-12-21) */
@@ -158,3 +161,23 @@ a.ok.as-btn { display: flex; align-items: center; justify-content: center; text-
 .bin-more li { margin: var(--sp-1) 0; }
 #quip[hidden] { display: none; }
 .answer-bin > .spr, .answer-bin > .when { align-self: start; } /* 더 보기를 펼쳐도 통 그림이 위에 머문다 */
+
+/* 배출 방법: 품목 이름으로 찾기 (2026-12-22) */
+.find { display: flex; flex-direction: column; gap: var(--sp-3); }
+.find-box { display: flex; align-items: center; min-height: 51px; padding-left: var(--sp-4); background: #fff; box-shadow: 0 -3px 0 var(--ol), 0 3px 0 var(--ol), -3px 0 0 var(--ol), 3px 0 0 var(--ol); }
+.find-box input { flex: 1; min-width: 0; height: 51px; padding: 0 var(--sp-4); border: 0; outline: 0; background: none; color: var(--ink); font: 300 16px/24px var(--f-body); } /* 16px보다 작으면 아이폰이 화면을 확대한다 */
+.find-box input::placeholder { color: var(--sub); opacity: 1; }
+.find-box:focus-within { outline: 3px solid var(--green-t); outline-offset: 3px; }
+#found:empty { display: none; }
+#found { padding: 0 0 var(--sp-2); }
+.find-list { list-style: none; margin: var(--sp-2) 0 0; padding: 0 var(--sp-4); }
+.find-list li + li { border-top: 3px dotted var(--cream-2); }
+.find-list a { display: flex; align-items: center; gap: var(--sp-3); min-height: 48px; color: var(--ink); text-decoration: none; font: 500 var(--fs-body)/22px var(--f-ui); }
+.find-list .nm { flex: 1; min-width: 0; }
+.find-list .muted { font: 300 var(--fs-small)/20px var(--f-body); }
+.find-list .to { flex: none; max-width: 45%; text-align: right; font: 500 var(--fs-small)/20px var(--f-ui); color: var(--green-t); }
+.find-list .ico { color: var(--sub); }
+.find-list a:focus-visible { outline: 3px solid var(--green-t); outline-offset: -3px; }
+.find-more { margin: var(--sp-4) 0 0; }
+.find-none { margin-top: var(--sp-2); }
+.find-none p { margin: 0 0 var(--sp-4); }

@@ -885,6 +885,7 @@ export function createMeshViewer(canvas, overlay) {
     for (const t of tweens) t.resolve();
     tweens = []; drops = []; ripples = []; stream = null; basin = null;
     if (!world) return;
+    world.caps?.remove();
     scene.remove(world.group);
     world.group.traverse((o) => {
       if (o.geometry && o.geometry !== dropGeo && o.geometry !== iceGeo) o.geometry.dispose();
@@ -1036,6 +1037,7 @@ export function createMeshViewer(canvas, overlay) {
     scene.add(group);
     const frame = new THREE.Box3();
     for (const o of group.children) if (!o.userData.ground) frame.expandByObject(o);
+    if (extra.shelf && extra.items.length > 1) frame.min.y -= (frame.max.y - frame.min.y) * .2; // 물건이 여럿이면 아래 캡션에 가리지 않게 조금 올린다
     if (room) frame.union(room); // 비우려고 기울일 자리까지 화면에 담는다
     world = { group, frame: frame.expandByScalar(.1), ...extra };
     fit();
@@ -1048,9 +1050,6 @@ export function createMeshViewer(canvas, overlay) {
     const built = items.map(({ item, index }) => {
       const b = buildItem(item);
       b.root.traverse((o) => { o.userData.pick = index; });
-      const tag = document.createElement('div');
-      tag.className = 'shelf-tag'; tag.textContent = item.item;
-      const label = new CSS2DObject(tag); label.position.set(0, -.18, b.S.ext + .1); b.root.add(label);
       return b;
     });
     const gap = .55;
@@ -1058,7 +1057,18 @@ export function createMeshViewer(canvas, overlay) {
     let x = -(widths.reduce((s, w) => s + w, 0) + gap * (built.length - 1)) / 2;
     built.forEach((b, k) => { b.root.position.x = x + widths[k] / 2; x += widths[k] + gap; group.add(b.root); });
     addGround(group, 20);
-    finish(group, { items: built, bins: new Map(), shelf: true });
+    // 이름은 화면 아래 구석에 고정한 캡션으로. 왼쪽 물건부터 차례로 놓고, 하나면 오른쪽 아래에 둔다 (guide.css)
+    // 눌러도(키보드로도) 물건이 열린다
+    const caps = document.createElement('div');
+    caps.className = 'shelf-caps';
+    caps.append(...items.map(({ item, index }) => {
+      const cap = document.createElement('button');
+      cap.type = 'button'; cap.textContent = item.item;
+      cap.addEventListener('click', () => pickCb(index));
+      return cap;
+    }));
+    overlay.append(caps);
+    finish(group, { items: built, bins: new Map(), shelf: true, caps });
   }
 
   // 물건 하나 + 부품이 들어갈 수거함 (함께 버리는 부품은 몸통 통으로 간다)
@@ -1397,7 +1407,8 @@ export function createMeshViewer(canvas, overlay) {
     }
     await Promise.all([camHome(ctx), fly(ctx, p)]);
     // 다 버렸으면 수거함들로 다가가 마무리를 보여 준다
-    if ([...b.parts.values()].every((q) => q.gone) && world.bins.size) {
+    // (떼지 않은 뚜껑·라벨은 몸통에 붙어 함께 들어가므로 몸통이 들어갔는지로 본다. 몸통은 늘 마지막이다)
+    if ((b.body ? b.body.gone : [...b.parts.values()].every((q) => q.gone)) && world.bins.size) {
       const c = new THREE.Vector3();
       for (const bin of world.bins.values()) c.add(bin.center);
       c.divideScalar(world.bins.size).setY(BIN.h * .55);

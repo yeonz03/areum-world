@@ -66,10 +66,10 @@ test('가이드 품목이면 bin이 있어도 지금처럼 그 품목을 연다'
 });
 
 test('수거통 이름을 주의점 분류로 바꾼다', () => {
-  const want = { 종이류: '종이', 종량제봉투: '일반쓰레기', 캔류: '캔류', 비닐류: '비닐류', '투명 페트병': '플라스틱',
+  const want = { 종이류: '종이', 종량제봉투: '일반쓰레기', 캔류: '캔류', 비닐류: '비닐류', '투명 페트병': '투명 페트병',
     플라스틱류: '플라스틱', 스티로폼: '스티로폼', '종이팩 수거함': '종이팩', 유리병: '유리병' };
   for (const [bin, key] of Object.entries(want)) assert.equal(cautionKey(bin), key, bin);
-  assert.equal(cautionKey('투명페트병'), '플라스틱'); // 띄어쓰기 달라도
+  assert.equal(cautionKey('투명페트병'), '투명 페트병'); // 띄어쓰기 달라도
   assert.equal(cautionKey('대형폐기물'), null);
   assert.equal(cautionKey(null), null);
 });
@@ -100,3 +100,15 @@ test('간단 카드는 넘어온 글자를 이스케이프한다', () => {
   assert.ok(!html.includes('<b>x</b>'));
   assert.ok(html.includes('&lt;b&gt;x&lt;/b&gt;'));
 });
+
+test('간단 카드: 제목은 결론부터, 대형폐기물은 "로 버려요"', () => {
+  const html = (missing, bin, more = {}) => quickCardHTML(quickGuide({ missing, bin, how: 'ㅎ' }), { fromHome: false, ...more }, esc);
+  assert.ok(html('건전지', '전지류 수거함').includes('건전지는 전지류 수거함에 버려요'));
+  assert.ok(html('우산', '대형폐기물').includes('우산은 대형폐기물로 버려요'));
+  assert.ok(!html('건전지', '전지류 수거함').includes('부터')); // 내놓는 날을 모르면 쓰지 않는다
+  assert.ok(html('옷걸이', '종량제봉투', { today: '오늘 저녁 6시부터 내놓을 수 있어요.' }).includes('오늘 저녁 6시부터'));
+  const src = html('옷걸이', '종량제봉투', { source: { name: '서울시 분리배출 안내', date: '2026.12.11', url: 'https://news.seoul.go.kr/env/archives/569879' } });
+  assert.ok(src.includes('서울시 분리배출 안내') && src.includes('2026.12.11'));
+});
+
+test('고철에도 주의점이 있다', () => assert.equal(cautionKey('고철'), '고철'));

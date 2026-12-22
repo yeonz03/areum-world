@@ -4,7 +4,7 @@
 // 분해 동작 (3D는 scene-mesh.js의 play)
 export const ACTIONS = ['empty', 'unscrew', 'peel', 'pull', 'strip', 'crush', 'flatten', 'drop', 'keep'];
 // 분류 순서 (lib/analysis.js의 CATEGORIES와 같다)
-export const TAB_ORDER = ['플라스틱', '비닐류', '캔류', '고철', '종이', '종이팩', '유리병', '스티로폼', '일반쓰레기', '음식물'];
+export const TAB_ORDER = ['플라스틱', '투명 페트병', '비닐류', '캔류', '고철', '종이', '종이팩', '유리병', '스티로폼', '일반쓰레기', '음식물'];
 
 const FILL_NAME = { water: '물', drink: '남은 음료', ice: '얼음·음료', milk: '남은 우유', soup: '국물' };
 const eul = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? '을' : '를'; };
