@@ -421,7 +421,7 @@ export default function BinMap(props: BinMapProps) {
       <div className="diorama-stage" ref={stageRef} onClickCapture={pickStation} />
       <div className="map-petal-layer" aria-hidden="true" style={{ pointerEvents: "none" }} ref={petals} />
       <Controls {...props} />
-      <TownOverlay map={map} cozy={viewMode === "cozy3d"} home={position} coarse={props.coarse} settled={props.settled}
+      <TownOverlay map={map} cozy={viewMode === "cozy3d"} level={props.activeLevel} home={position} coarse={props.coarse} settled={props.settled}
         target={focused} place={focused && {
           name: "count" in focused ? focused.label : focused.title,
           note: focused.precision === "station" ? STATION_NOTICE : focused.precision === "road" ? ROAD_NOTICE : undefined,

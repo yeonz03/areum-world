@@ -1,4 +1,6 @@
 import type { Map as LibreMap, MapGeoJSONFeature } from "maplibre-gl";
+import { MOOD, scatter } from "../../domain/townMood";
+import { CHAT_MS, chatGap, covered, pickSpeaker } from "../../domain/smallTalk";
 import {
   animalSprite,
   balloonSprite,
@@ -86,6 +88,8 @@ let bubbleUrls: { recycle: string; heart: string } | null = null;
 
 let mapRef: LibreMap | null = null;
 let root: HTMLDivElement | null = null;
+// 말풍선은 나무와 핀보다 앞에 보이도록 따로 둔다
+let talks: HTMLDivElement | null = null;
 let actors: Actor[] = [];
 let bins: Bin[] = [];
 let built = "";
@@ -94,6 +98,8 @@ let visible = true;
 let running = false;
 let frameId = 0;
 let lastTick = 0;
+let chatAt = 0;
+let lastSpeaker: Actor | undefined;
 type SkyPlan = { clouds: number; birds: number; balloons: number; sparkles: number };
 const SKY: Record<TownLv, SkyPlan> = {
   1: { clouds: 4, birds: 6, balloons: 0, sparkles: 2 },
@@ -628,7 +634,7 @@ function makeNode(sprite: SpriteKind, line: string, iconSrc: string): Pick<Actor
   icon.style.cssText = "position:absolute;left:50%;bottom:100%;width:36px;height:36px;transform:translate(-50%,-2px);image-rendering:pixelated;pointer-events:none;display:none";
   const text = document.createElement("span");
   text.textContent = line;
-  text.style.cssText = "position:absolute;left:50%;bottom:100%;transform:translate(-50%,-4px);padding:3px 7px;border-radius:10px;background:#fff7dc;color:#364958;border:2px solid #7EAD89;font:700 12px/1.4 sans-serif;white-space:nowrap;pointer-events:none;display:none";
+  text.style.cssText = "position:absolute;transform:translate(-50%,calc(-100% - 4px));padding:3px 7px;border-radius:10px;background:#fff7dc;color:#364958;border:2px solid #7EAD89;font:700 12px/1.4 sans-serif;white-space:nowrap;pointer-events:none;display:none";
   const node = clickable ? document.createElement("button") : document.createElement("div");
   node.style.cssText = "position:absolute;left:0;top:0;margin:0;padding:0;border:0;background:transparent;pointer-events:none";
   if (node instanceof HTMLButtonElement) {
@@ -717,10 +723,6 @@ function buildActors(): void {
     actors.push(createActor({ kind: "prop", prop }, [llOf(center, point.x, point.y, false)], 0, index, index));
   });
   const walkers: SpriteKind[] = [];
-  for (let i = 0; i < count.animals; i += 1) {
-    const kind = ANIMALS[i % ANIMALS.length] ?? "frog";
-    walkers.push({ kind });
-  }
   const binColors: BinColor[] = ["blue", "green", "yellow", "red"];
   for (let i = 0; i < count.bins; i += 1) {
     const color = binColors[i % binColors.length] ?? "blue";
@@ -742,6 +744,13 @@ function buildActors(): void {
     actor.traveled = (index * 5) % 12;
     actors.push(actor);
   });
+  // 동물은 내 주변을 돌아다녀야 화면에 보인다
+  scatter(MOOD[level].animals, 2, (spot) => buildingGap({ x: spot.east, y: spot.north }, scene.buildings) < 6, 26, 15).forEach((spot, index) => {
+    const loop = [[-9, 0], [3, 9], [9, -2], [0, -9]].map(([dx, dy]) => nudgePoint(center, { x: spot.east + dx, y: spot.north + dy }, spots, scene));
+    const actor = createActor({ kind: ANIMALS[index % ANIMALS.length] ?? "frog" }, loop, index % loop.length, index, index);
+    actor.traveled = (index * 5) % 12;
+    actors.push(actor);
+  });
   const sky: Waypoint = { lng: center.lng, lat: center.lat, station: false };
   for (let i = 0; i < 5; i += 1) {
     actors.push(createActor({ kind: "landmark", variant: variant4(i) }, [sky], 0, i, i));
@@ -757,6 +766,7 @@ function buildActors(): void {
   for (let i = 0; i < 12; i += 1) actors.push(createActor({ kind: "spark" }, [sky], 0, i, i));
   if (level >= 4) actors.push(createActor({ kind: "mascot" }, [sky], 0, 0, 0));
   for (const actor of actors) root.append(actor.node);
+  talks?.replaceChildren(...actors.filter((actor) => actor.text.textContent).map((actor) => actor.text));
 }
 
 function viewKey(): string {
@@ -871,6 +881,8 @@ function castVisible(actor: Actor, zoom: number): boolean {
     if (kind === "spark") return actor.slot < sky.sparkles;
     return false;
   }
+  // 마지막 단계는 열기구와 반짝이로 축하한다
+  if (level === 5 && (kind === "balloon" || kind === "spark")) return true;
   if (kind === "landmark" || kind === "cloud" || kind === "balloon" || kind === "mascot" || kind === "spark") return false;
   if (kind === "bird") return actor.slot < STREET_BIRDS;
   return true;
@@ -973,12 +985,42 @@ function placeNode(actor: Actor, now: number, zoom: number): void {
   actor.canvas.style.height = `${h}px`;
   const bounce = moving && actor.sprite.kind !== "truck" ? (Math.sin(now / 160) > 0 ? -1 : 0) : 0;
   actor.node.style.transform = `translate3d(${Math.round(point.x - w / 2)}px, ${Math.round(point.y - h + bounce)}px, 0)`;
-  actor.node.style.zIndex = String(Math.round(point.y));
   const talking = now < actor.clickUntil && actor.text.textContent !== "";
+  actor.node.style.zIndex = String(Math.round(point.y));
   actor.text.style.display = talking ? "block" : "none";
+  actor.text.style.left = `${Math.round(point.x)}px`;
+  actor.text.style.top = `${Math.round(point.y - h + bounce)}px`;
   const here = actor.points[actor.seg];
   const pausedAtBin = !talking && now < actor.pauseUntil && actor.points.length > 1 && here?.station === true;
   actor.icon.style.display = pausedAtBin && actor.icon.dataset.broken !== "1" ? "block" : "none";
+}
+
+// 누르지 않아도 화면에 잘 보이는 캐릭터가 한 명씩 말을 건다
+function smallTalk(now: number): void {
+  if (!root || now < chatAt || actors.some((actor) => now < actor.clickUntil)) return;
+  const frame = root.getBoundingClientRect();
+  const wrap = root.closest(".bin-map-wrap") ?? root;
+  const things = [...wrap.querySelectorAll("button, .town-strip, .walk-goal")]
+    .filter((node) => !root?.contains(node))
+    .map((node) => node.getBoundingClientRect())
+    .filter((rect) => rect.width > 0);
+  const ready = actors.filter((actor) => {
+    if (!actor.text.textContent || actor.node.style.display === "none") return false;
+    const body = actor.node.getBoundingClientRect();
+    if (body.right < frame.left || body.left > frame.right || body.top > frame.bottom || body.bottom < frame.top) return false;
+    actor.text.style.display = "block";
+    const bubble = actor.text.getBoundingClientRect();
+    actor.text.style.display = "none";
+    return !covered(bubble, frame, things);
+  });
+  const speaker = pickSpeaker(ready, lastSpeaker);
+  if (!speaker) {
+    chatAt = now + 500;
+    return;
+  }
+  lastSpeaker = speaker;
+  speaker.clickUntil = now + CHAT_MS;
+  chatAt = speaker.clickUntil + chatGap();
 }
 
 function tick(now: number): void {
@@ -997,6 +1039,7 @@ function tick(now: number): void {
   } else {
     for (const actor of actors) step(actor, now, dt);
     for (const actor of actors) placeNode(actor, now, zoom);
+    smallTalk(now);
   }
   if (!running) return;
   frameId = requestAnimationFrame(tick);
@@ -1018,6 +1061,10 @@ export function initLivingActors(map: LibreMap, container: HTMLElement): void {
   root.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;isolation:isolate;z-index:4";
   root.style.display = visible ? "block" : "none";
   container.append(root);
+  talks = document.createElement("div");
+  talks.setAttribute("aria-hidden", "true");
+  talks.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:58";
+  (container.parentElement ?? container).append(talks);
   built = "";
   frameId = requestAnimationFrame(tick);
 }
@@ -1045,6 +1092,9 @@ export function destroyLivingActors(): void {
   lastTick = 0;
   root?.remove();
   root = null;
+  talks?.remove();
+  talks = null;
+  lastSpeaker = undefined;
   mapRef = null;
   actors = [];
   bins = [];

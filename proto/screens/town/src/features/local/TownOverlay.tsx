@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import * as gl from "maplibre-gl";
 import type { Point } from "@/domain/bins";
 import { MAX_PLANTS, plantSpots, type PlantSpot } from "@/domain/townGrowth";
+import type { TownLevel } from "@/domain/townLevel";
+import { MOOD, scatter, type Spot } from "@/domain/townMood";
 import { loadWalkRoute, walkText, type WalkRoute } from "@/domain/walkRoute";
-import { colorTreeSprite } from "./hibits-atlas";
+import { colorTreeSprite, groundSprite } from "./hibits-atlas";
 import { spriteScale } from "./living-actors";
 import "./townOverlay.css";
 
@@ -11,7 +13,11 @@ import "./townOverlay.css";
 const M_PER_DEG = 111_320;
 const HOME_ZOOM = 16.5;
 const READY_MS = 5_000;
+const MAX_WAITS = 20;
 const WALK = "walk-route";
+const GROUND = "town-ground";
+const FLOWERS = ["pink", "white", "violet"] as const;
+const LITTER = ["bag", "can"] as const;
 
 export interface TownGrowth {
   shown: number;
@@ -25,6 +31,7 @@ export interface TownGrowth {
 export interface TownOverlayProps {
   map: gl.Map | null;
   cozy: boolean;
+  level: TownLevel;
   home: Point | null;
   coarse: boolean;
   /** 위치 확인이 끝났는지(찾았거나 안 쓰기로 했거나) */
@@ -41,13 +48,13 @@ export interface TownOverlayProps {
 
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function at(center: Point, { east, north }: PlantSpot): [number, number] {
+function at(center: Point, { east, north }: Spot): [number, number] {
   return [center.lon + east / (M_PER_DEG * Math.cos(center.lat * Math.PI / 180)), center.lat + north / M_PER_DEG];
 }
 
 function onRoadOrRoof(map: gl.Map, center: Point) {
   const { clientWidth, clientHeight } = map.getContainer();
-  return (spot: PlantSpot) => {
+  return (spot: Spot) => {
     const { x, y } = map.project(at(center, spot));
     if (x < 0 || y < 0 || x > clientWidth || y > clientHeight) return false;
     return map.queryRenderedFeatures([[x - 6, y - 6], [x + 6, y + 6]])
@@ -103,9 +110,9 @@ function plantNode(color: PlantSpot["color"], fresh: boolean) {
   return node;
 }
 
-export function TownOverlay({ map, cozy, home, coarse, settled, target, place, growth, onLocate, onNearest, onClear }: TownOverlayProps) {
+export function TownOverlay({ map, cozy, level, home, coarse, settled, target, place, growth, onLocate, onNearest, onClear }: TownOverlayProps) {
   const { shown, gained, leveled, next, start } = growth;
-  const [garden, setGarden] = useState<{ center: Point; spots: PlantSpot[] } | null>(null);
+  const [garden, setGarden] = useState<{ center: Point; spots: PlantSpot[]; flowers: Spot[]; litter: Spot[] } | null>(null);
   const [icon, setIcon] = useState(() => colorTreeSprite(1).urls[0]);
   useEffect(() => { void plantedTree(1).then(setIcon); }, []);
   const [walk, setWalk] = useState<WalkRoute | null>(null);
@@ -119,18 +126,22 @@ export function TownOverlay({ map, cozy, home, coarse, settled, target, place, g
     // 한번 심은 자리는 내 위치가 바뀌기 전까지 그대로 둔다
     if (!map || !cozy || !settled || plannedFor.current === place) return;
     let done = false;
+    let waits = 0;
     const plan = () => {
       if (done) return;
+      // 길과 건물을 다 받기 전에 정하면 큰길 위에 심게 된다. 느린 연결에서는 더 기다린다
+      if (!map.areTilesLoaded() && waits++ < MAX_WAITS) { timer = setTimeout(plan, 1_000); return; }
       done = true;
       plannedFor.current = place;
       const here = map.getCenter();
       const center = homeLat !== undefined && homeLon !== undefined ? { lat: homeLat, lon: homeLon } : { lat: here.lat, lon: here.lng };
-      setGarden({ center, spots: plantSpots(MAX_PLANTS, onRoadOrRoof(map, center)) });
+      const blocked = onRoadOrRoof(map, center);
+      setGarden({ center, spots: plantSpots(MAX_PLANTS, blocked), flowers: scatter(MOOD[5].flowers, 1, blocked, 12, 8.5), litter: scatter(MOOD[1].litter, 4, blocked, 16, 13) });
       start();
     };
+    let timer = setTimeout(plan, READY_MS);
     map.once("idle", plan);
     map.triggerRepaint();
-    const timer = setTimeout(plan, READY_MS);
     return () => { done = true; map.off("idle", plan); clearTimeout(timer); };
   }, [map, cozy, settled, homeLat, homeLon, start]);
 
@@ -155,6 +166,36 @@ export function TownOverlay({ map, cozy, home, coarse, settled, target, place, g
       list.push(new gl.Marker({ element: node, anchor: "bottom" }).setLngLat(at(garden.center, spot)).addTo(map));
     }
   }, [map, garden, cozy, shown, gained]);
+
+  // 단계만큼 꽃을 놓고, 낮은 단계에는 쓰레기를 놓는다
+  useEffect(() => {
+    if (!map || !garden || !cozy) return;
+    const put = (spots: Spot[], count: number, kinds: readonly string[]) => spots.slice(0, count).map((spot, i) => ({
+      type: "Feature" as const, properties: { icon: `${GROUND}-${kinds[i % kinds.length]}` },
+      geometry: { type: "Point" as const, coordinates: at(garden.center, spot) },
+    }));
+    const data = { type: "FeatureCollection" as const, features: [
+      ...put(garden.flowers, MOOD[level].flowers, level === 2 ? ["sprout"] : FLOWERS), ...put(garden.litter, MOOD[level].litter, LITTER),
+    ] };
+    const draw = () => {
+      const source = map.getSource<gl.GeoJSONSource>(GROUND);
+      if (source) { source.setData(data); return; }
+      try {
+        for (const kind of [...FLOWERS, "sprout", ...LITTER] as const) if (!map.hasImage(`${GROUND}-${kind}`)) map.addImage(`${GROUND}-${kind}`, groundSprite(kind));
+        map.addSource(GROUND, { type: "geojson", data });
+      } catch { return; } // 지도 모양을 바꾸는 중이면 style.load에서 다시 그린다
+      map.addLayer({
+        id: GROUND, type: "symbol", source: GROUND, minzoom: 15.2,
+        layout: {
+          "icon-image": ["get", "icon"], "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true,
+          "icon-size": ["interpolate", ["exponential", 2], ["zoom"], 15, 0.35, 16.5, 1, 18, 2.83],
+        },
+      }, map.getLayer("dropoff-cluster") ? "dropoff-cluster" : undefined);
+    };
+    draw();
+    map.on("style.load", draw);
+    return () => { map.off("style.load", draw); };
+  }, [map, garden, cozy, level]);
 
   useEffect(() => {
     if (!map) return;
