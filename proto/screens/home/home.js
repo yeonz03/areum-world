@@ -4,6 +4,7 @@ import { REGION_KEY, REGIONS, KINDS, DAY_NAMES, readRegion, searchZones, signalO
 import { askServer, NoServer } from './detect.js';
 import { createRecords, newSession, correct, undoCorrect, needsCheck, confirmItem, rateGood, recordTitle, recordDate } from './records.js';
 import { logo, icon, bin, item, cloud, step, part, recycleMark, thumb } from './sprites.js';
+import { thumbOf } from './item-art.js';
 import { DETAILS, CAT_STEPS } from './details.js';
 import { dotItem, drawCrop } from './dots.js';
 import { openCamera, stopStream, grabFrame, readPhoto, cameraProblem } from './camera.js';
@@ -375,7 +376,7 @@ async function showFound(turn, found) {
       if (spot && !calm) await flyCrop(c, spot, cell);
       for (const n of [64, 48]) { drawCrop(c, img, f.box, n); await wait(150); }
       cell.replaceChildren(dotItem(img, f.box));
-    } else cell.innerHTML = item(it.spr) || bin(it.cat);
+    } else cell.innerHTML = thumbOf(it);
     row.className = 'got';
     $('.t', row).innerHTML = `<b>${esc(nameOf(f))}</b><span class="small">No.${String(DEX.indexOf(f.key) + 1).padStart(2, '0')} · ${it.bin}</span>`;
     row.insertAdjacentHTML('beforeend', seen.has(it.name) ? bin(it.cat) : `<span class="new">새로 수집</span>${bin(it.cat)}`);
@@ -437,7 +438,7 @@ function signalHTML() {
 function recordsHTML() {
   const list = records.list();
   if (!list.length) return '<p class="empty">아직 배출 기록이 없어요. 결과 화면에서 [배출 완료]를 누르면 여기에 모여요.</p>';
-  return `<ul class="records">${list.slice(0, 3).map((r) => `<li><button data-rec="${esc(r.id)}" aria-haspopup="dialog"><span class="thumb">${item(r.items[0].spr) || bin(r.items[0].cat)}</span><span class="name"><b>${esc(recordTitle(r))}</b><span class="small">${recordDate(r)}</span></span><span class="done-mark">${icon('check')}완료</span>${icon('next')}</button></li>`).join('')}</ul>`;
+  return `<ul class="records">${list.slice(0, 3).map((r) => `<li><button data-rec="${esc(r.id)}" aria-haspopup="dialog"><span class="thumb">${thumbOf(r.items[0])}</span><span class="name"><b>${esc(recordTitle(r))}</b><span class="small">${recordDate(r)}</span></span><span class="done-mark">${icon('check')}완료</span>${icon('next')}</button></li>`).join('')}</ul>`;
 }
 
 // 버리는 순서 그림과 주의점: 결과 카드와 홈 말풍선 창이 함께 쓴다
@@ -479,7 +480,7 @@ const VIEWS = {
       </div>
       <section><div class="h"><h2>자주 헷갈리는 쓰레기</h2></div>
         <div class="slots">${FREQUENT.map((k) => `<button class="slot" data-tip="${k}">${item(ITEMS[k].spr)}${ITEMS[k].name}</button>`).join('')}</div></section>
-      <section class="recent"><div class="h"><h2>최근 배출기록</h2><span class="links"><a class="all" href="stats/" data-nav aria-label="우리 동네 배출 현황 보기">배출 현황${icon('next')}</a>${records.list().length ? `<a class="all" href="../town/dist/" data-nav aria-label="배출기록 전체보기, 우리 동네로 이동">전체보기${icon('next')}</a>` : ''}</span></div>${recordsHTML()}</section>
+      <section class="recent"><div class="h"><h2>최근 배출기록</h2><a class="all" href="stats/" data-nav aria-label="우리 동네 배출 현황 보기">배출 현황${icon('next')}</a></div>${recordsHTML()}</section>
     </main>
     <nav aria-label="메뉴"><span aria-current="page">${icon('cam')}홈</span><a href="../guide/" data-nav>${icon('book')}가이드</a><a href="../town/dist/" data-nav>${icon('house')}우리 동네</a><a href="../settings/" data-nav>${icon('gear')}설정</a></nav>`;
   },
@@ -610,7 +611,7 @@ function recordSheet(id) {
   if (!r) return;
   const binOf = (x) => Object.values(ITEMS).find((it) => it.name === x.name && it.material === x.material)?.bin ?? x.bin ?? CATS[x.cat]?.[0] ?? '';
   openSheet(esc(recordTitle(r)), `<p class="small">${recordDate(r)} 배출 완료</p>
-    <ul class="parts">${r.items.map((x) => `<li><span class="thumb">${item(x.spr) || bin(x.cat)}</span><b>${esc(x.name)}<span class="small">${esc(x.material)}</span></b>${icon('next')}${bin(x.cat)}<span>${binOf(x)}</span></li>`).join('')}</ul>`);
+    <ul class="parts">${r.items.map((x) => `<li><span class="thumb">${thumbOf(x)}</span><b>${esc(x.name)}<span class="small">${esc(x.material)}</span></b>${icon('next')}${bin(x.cat)}<span>${binOf(x)}</span></li>`).join('')}</ul>`);
 }
 
 /* ---------- 물건이 수거통으로 날아가는 동작 ---------- */

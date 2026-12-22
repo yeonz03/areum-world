@@ -14,7 +14,7 @@ function rects(rows, pal, dy = 0){
   });
   return out;
 }
-function svg(rows, pal){
+export function svg(rows, pal){
   const w = Math.max(...rows.map(r => r.length)), h = rows.length;
   return `<svg viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true">${rects(rows, pal)}</svg>`;
 }
@@ -98,7 +98,7 @@ const ICONS = {
 };
 
 /* 쓰레기 아이템 스프라이트 (12×12) */
-const ITEM_SPR = {
+export const ITEM_SPR = {
   coffee:{rows:[
     "..oooooooo..","..oSSSSSSo..","..oooooooo..","..oSwSSSSo..",".oSSwSSSSSo.",".oSSNNNNSSo.",
     ".oSNNkkNNSo.",".oSNNNNNNSo.",".oSSNNNNSSo.",".oSSSSSSSso.",".oSSSSSSSso.",".oooooooooo."],

@@ -146,14 +146,12 @@ button.bubble:active { transform: translateY(3px); }
 .slot { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 9px 0 6px; background: var(--slot); box-shadow: inset 2px 2px 0 #e0d3b8, inset -2px -2px 0 #fff; font: 500 12px/16px var(--f-ui); letter-spacing: -.4px; white-space: nowrap; }
 .slot.away .item { opacity: .25; }
 /* 최근 배출기록: 선으로 나눈 목록. 한 줄을 누르면 그때 버린 물건이 나온다 */
-.recent .links { display: flex; gap: 12px; } /* [배출 현황] · [전체보기] */
 .recent .all { text-decoration: none; display: flex; align-items: center; gap: 6px; min-height: 44px; margin: -12px 0; padding: 0 0 0 12px; color: var(--green-t); font: 500 13px/20px var(--f-ui); } .all .ico { width: 9px; height: 12px; }
 .records { margin-top: 9px; background: #fff; box-shadow: var(--line); list-style: none; }
 .records button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px 12px; text-align: left; }
 .records button:active { background: var(--cream-2); } .records .ico-next { width: 9px; height: 12px; color: var(--green-t); }
 .records li + li { border-top: 2px solid var(--ol); }
 .thumb { display: grid; place-items: center; flex: none; width: 36px; height: 36px; background: var(--slot); } .records b { display: block; font: 700 15px/22px var(--f-ui); }
-.thumb .bin { width: 28px; height: 32px; }
 .records .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .records .item { width: 24px; height: 24px; }
 .done-mark { display: flex; align-items: center; gap: 3px; color: var(--green-t); font: 500 13px/20px var(--f-ui); }
