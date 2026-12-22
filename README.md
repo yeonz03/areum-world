@@ -80,6 +80,7 @@ areum-world/
 ├── .github/
 │   ├── workflows/prd-version.yml  # PR 검사 실행
 │   └── scripts/check_prd.py       # PRD 버전과 변경 이력 확인
+├── favicon.ico            # 브라우저 탭 아이콘 (지구)
 ├── .gitignore
 └── README.md
 ```
