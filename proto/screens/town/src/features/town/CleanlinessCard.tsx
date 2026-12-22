@@ -9,6 +9,7 @@ interface CleanlinessCardProps {
   activeLevel: TownLevelMeta;
   isPreviewing: boolean;
   community: CommunityStatsSnapshot;
+  onOpenRecords: () => void;
 }
 
 function meterPct(level: number, progressPct: number): number {
@@ -16,7 +17,7 @@ function meterPct(level: number, progressPct: number): number {
   return Math.min(100, level * 20 + progressPct / 5);
 }
 
-export function CleanlinessCard({ aw, region, realLevel, activeLevel, isPreviewing, community }: CleanlinessCardProps) {
+export function CleanlinessCard({ aw, region, realLevel, activeLevel, isPreviewing, community, onOpenRecords }: CleanlinessCardProps) {
   const milestone = realLevel.nextMinDisposals === null
     ? "최고 단계 달성"
     : `${realLevel.nextMinDisposals}회에 Lv.${realLevel.level + 1}`;
@@ -63,7 +64,7 @@ export function CleanlinessCard({ aw, region, realLevel, activeLevel, isPreviewi
             ))}
           </div>
         )}
-        {aw.disposals > 0 && <a className="btn" href="../../home/?view=records">내 배출내역 모두 보기</a>}
+        {aw.disposals > 0 && <button type="button" className="btn" onClick={onOpenRecords}>전체 배출내역 보기</button>}
       </section>
     </section>
   );

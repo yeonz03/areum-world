@@ -3,9 +3,14 @@ import { CATS } from "@/domain/kb";
 import { TOWN_LEVEL_THRESHOLDS, type TownLevel } from "@/domain/townLevel";
 import { BIN_FRIENDS, BIN_OF, BinSprite, hasItemSprite, ItemSprite } from "@/shared/pixel/sprites";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
+import { RecordList } from "./RecordList";
+
+export type TownPopup = "atlas" | "help" | "records";
+
+const TITLES: Record<TownPopup, string> = { atlas: "배출 도감", help: "우리 동네 도움말", records: "전체 배출내역" };
 
 interface TownPopupsProps {
-  open: "atlas" | "help" | null;
+  open: TownPopup | null;
   onClose: () => void;
   aw: AwSummary;
   realLevel: TownLevel;
@@ -19,9 +24,8 @@ export function TownPopups({ open, onClose, aw, realLevel, onPreviewLevel }: Tow
   }
 
   return (
-    <BottomSheet open={open !== null} onClose={onClose}
-      title={open === "atlas" ? "배출 도감" : "우리 동네 도움말"}>
-      {open === "atlas" ? (
+    <BottomSheet open={open !== null} onClose={onClose} title={TITLES[open ?? "help"]}>
+      {open === "records" ? <RecordList records={aw.records} /> : open === "atlas" ? (
         <>
           <div className="atlas-grid">
             {Object.values(CATS).map(({ id, short }) => {
