@@ -1,0 +1,15 @@
+/* 전체 배출내역 화면 */
+.records { display: grid; gap: 18px; }
+.records h2 { margin-bottom: 9px; font: 500 15px/22px var(--f); }
+.records ul { margin: 0; padding: 0; list-style: none; background: var(--paper); border: 2px solid var(--ol); }
+.records li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 12px; }
+.records li + li { border-top: 2px solid var(--cream-2); }
+.record-thumb { display: grid; place-items: center; flex: none; width: 36px; height: 36px; background: #f4ecdb; }
+.record-thumb svg { display: block; width: 24px; height: 24px; }
+.record-name { min-width: 0; overflow-wrap: anywhere; font: 400 13px/20px var(--f); color: var(--sub); }
+.record-name strong { display: block; font: 700 15px/22px var(--f); color: var(--ink); }
+
+/* 뒤로 가기가 있는 위쪽 바: 홈의 배출 현황과 같은 자리·크기 */
+.hd-back { display: flex; align-items: center; min-height: 54px; padding: 3px 6px; }
+.back-link { display: grid; place-items: center; flex: none; width: 48px; height: 48px; margin: 0 3px 0 -4px; color: var(--ink); }
+.back-link svg { display: block; width: 20px; height: 18px; }

@@ -1,9 +1,11 @@
 import type React from "react";
 import { MotionConfig } from "framer-motion";
 import { TownScreen } from "./features/town/TownScreen";
+import { RecordList } from "./features/town/RecordList";
+import { recordsBack, wantsRecords } from "./domain/recordList";
 import { useAppStore } from "./core/featureRegistry";
 import { ErrorBoundary } from "./shared/components/ErrorBoundary";
-import { AppLogo, TabBar } from "./shared/chrome/AppChrome";
+import { AppLogo, BackHeader, TabBar } from "./shared/chrome/AppChrome";
 
 const Toast: React.FC = () => {
   const toast = useAppStore((s) => s.toast);
@@ -15,21 +17,25 @@ const Toast: React.FC = () => {
   );
 };
 
+const showRecords = wantsRecords(window.location.search);
+
 export const App: React.FC = () => (
   <ErrorBoundary>
     <MotionConfig reducedMotion="user">
       <div className="app-shell">
         <a className="skip-link" href="#main-content">본문 바로가기</a>
-        <header className="app-header">
-          <div className="hd-inner">
-            <div className="brand">
-              <AppLogo />
-              <h1 className="brand-title">우리 동네</h1>
+        {showRecords ? <BackHeader title="전체 배출내역" {...recordsBack(document.referrer)} /> : (
+          <header className="app-header">
+            <div className="hd-inner">
+              <div className="brand">
+                <AppLogo />
+                <h1 className="brand-title">우리 동네</h1>
+              </div>
             </div>
-          </div>
-        </header>
+          </header>
+        )}
         <main className="app-main" id="main-content">
-          <TownScreen />
+          {showRecords ? <RecordList /> : <TownScreen />}
         </main>
         <TabBar />
         <Toast />
