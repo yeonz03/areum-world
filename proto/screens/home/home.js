@@ -484,7 +484,7 @@ const VIEWS = {
     </main>
     <nav aria-label="메뉴"><span aria-current="page">${icon('cam')}홈</span><a href="../guide/" data-nav>${icon('book')}가이드</a><a href="../town/dist/" data-nav>${icon('house')}우리 동네</a><a href="../settings/" data-nav>${icon('gear')}설정</a></nav>`;
   },
-  // 전체 배출내역: 배출 현황 맨 아래 버튼으로 연다 (?view=records). 홈에는 최근 3건만 보인다
+  // 전체 배출내역: 우리 동네의 '모두의 배출 현황'에서 연다 (?view=records). 홈에는 최근 3건만 보인다
   records: () => `${head('전체 배출내역')}<main><section>${records.list().length ? `<p class="small">이 기기에 남은 내 기록이에요. ${recordsSum(records.list())}</p>` : ''}${recordsHTML()}</section></main>
     <nav aria-label="메뉴"><a href="./" data-nav aria-current="page">${icon('cam')}홈</a><a href="../guide/" data-nav>${icon('book')}가이드</a><a href="../town/dist/" data-nav>${icon('house')}우리 동네</a><a href="../settings/" data-nav>${icon('gear')}설정</a></nav>`,
   camera: () => `${head('사진 촬영', 'close')}<main class="cam" id="cam">${cameraHTML()}</main>`,
@@ -778,10 +778,10 @@ saved?.found?.forEach((f) => { if (f.custom) addAiItem(f.custom); }); // AI가 �
 const valid = saved?.found?.length && saved.found.every((f) => ITEMS[f.key]) && (!saved.mine || photo);
 if (valid) session = saved;
 const fromGuide = valid && /\/guide\//.test(document.referrer) && !records.has(saved.id);
-const linked = params.get('view') === 'records' ? 'records' : null; // 배출 현황의 [전체 배출내역 보기]
-const fromStats = linked && /\/stats\//.test(document.referrer); // 뒤로 가면 배출 현황으로 돌아간다. 주소로 바로 열었으면 홈으로 간다
+const linked = params.get('view') === 'records' ? 'records' : null; // 우리 동네의 [내 배출내역 모두 보기]
+const fromTown = linked && /\/town\//.test(document.referrer); // 뒤로 가면 우리 동네로 돌아간다. 주소로 바로 열었으면 홈으로 간다
 const start = history.state?.screen ?? linked ?? (fromGuide ? (saved.kind === 'photo' ? 'result' : 'card') : 'home');
-if (!history.state?.screen && !fromStats && start !== 'home') { history.replaceState({ screen: 'home' }, ''); history.pushState({ screen: start }, ''); }
+if (!history.state?.screen && !fromTown && start !== 'home') { history.replaceState({ screen: 'home' }, ''); history.pushState({ screen: start }, ''); }
 else history.replaceState({ screen: start }, '');
 show(start);
 opened = true;
