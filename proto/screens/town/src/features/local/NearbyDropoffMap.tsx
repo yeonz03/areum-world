@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  binDistance, DEFAULT_KIND, DROPOFF_KIND_META, loadBins, loadDirectory, movePin, nearestBins, PIN_DEBOUNCE_MS, restorePin, SEARCH_RADIUS_M,
+  binDistance, DEFAULT_KIND, DROPOFF_KIND_META, formatBinRadiusSummary, loadBins, loadDirectory, movePin, nearestBins, PIN_DEBOUNCE_MS, restorePin, SEARCH_RADIUS_M, summarizeBinRadius,
   type OfficialDirectory as Directory,
   type BinPosition, type BinResults, type DropoffKind, type OfficialMarker, type Point,
 } from "@/domain/bins";
@@ -65,6 +65,11 @@ export function NearbyDropoffMap({ belowMap, ...props }: NearbyDropoffMapProps) 
   const bins = useMemo(() => position && result?.status === "ready"
     ? nearestBins(result.rows, position, kinds, { official: directory ?? undefined }) : [], [result, position, kinds, directory]);
   const closest = bins[0];
+  const radiusCopy = useMemo(() => {
+    if (!position || result?.status !== "ready" || kinds.size === 0) return null;
+    const summary = summarizeBinRadius(result.rows, position, kinds, directory ?? undefined);
+    return formatBinRadiusSummary(summary, coarse, formatLocateAccuracy(position.source, accuracy));
+  }, [result, position, kinds, directory, coarse, accuracy]);
   const dates = [...new Set(bins.filter(bin => bin.precision === "exact").map(bin => bin.baseDate).filter(Boolean))].sort();
   const shardRows = catalog?.status === "ready" ? catalog.rows : result?.status === "ready" ? result.rows : undefined;
   const markers = useMemo(
@@ -167,6 +172,19 @@ export function NearbyDropoffMap({ belowMap, ...props }: NearbyDropoffMapProps) 
       {editing && <strong role="status">지도에서 원하는 곳을 눌러 주세요.</strong>}
       {official && <button type="button" className="btn" onClick={() => setOfficial(null)}>전체 목록의 위치 보기 닫기</button>}
       {summary && <strong role="status">{summary}</strong>}
+      {radiusCopy && (
+        <div className="bin-radius" aria-label="반경 500m 등록 지점 분포">
+          <p>{radiusCopy.center}</p>
+          <p className="bin-radius-total">{radiusCopy.total}</p>
+          {radiusCopy.kinds.length > 0 && (
+            <ul className="bin-radius-kinds">
+              {radiusCopy.kinds.map(item => <li key={item.kind}>{item.text}</li>)}
+            </ul>
+          )}
+          {radiusCopy.note && <p>{radiusCopy.note}</p>}
+          {radiusCopy.empty && <p>{radiusCopy.empty}</p>}
+        </div>
+      )}
       {!online && <span role="status">오프라인이에요. 전에 받은 데이터만 볼 수 있어요.</span>}
       {needsStations && directory === null && <div role="status">역 근처 자료를 못 불러왔어요. <button type="button" className="btn" onClick={requestDirectory}>다시 받기</button></div>}
       {(result?.status === "failed" || catalog?.status === "failed") && <button className="btn" type="button" onClick={() => {

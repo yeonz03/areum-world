@@ -4,6 +4,8 @@ import { formatNearbyDistance, type LocateFix } from "./locateUser";
 
 // A neighborhood walk, not a city-wide trip.
 export const SEARCH_RADIUS_M = 1500;
+// Short-walk counts. The list and map keep searching SEARCH_RADIUS_M.
+export const DISTRIBUTION_RADIUS_M = 500;
 // Bound the nearby list on a phone. The map clusters every coordinated point.
 export const MAX_BINS = 20;
 // Bound mobile downloads so a stalled request always exposes retry.
@@ -89,6 +91,78 @@ export function nearestBins(rows: BinRow[], point: Point, kinds: ReadonlySet<Dro
   const band = (bin: NearbyBin) => Math.floor(bin.distance / DISTANCE_BAND_M);
   return results.sort((a, b) => band(a) - band(b) ||
     Number(a.precision === "station") - Number(b.precision === "station") || a.distance - b.distance).slice(0, limit);
+}
+
+export interface BinKindCount {
+  kind: DropoffKind;
+  label: string;
+  count: number;
+}
+
+export interface BinRadiusSummary {
+  radiusM: number;
+  exact: number;
+  approximate: number;
+  byKind: BinKindCount[];
+  nearest: NearbyBin | null;
+}
+
+export interface BinRadiusCopy {
+  center: string;
+  total: string;
+  kinds: { kind: DropoffKind; text: string }[];
+  note: string | null;
+  empty: string | null;
+}
+
+export function summarizeBinRadius(
+  rows: BinRow[],
+  point: Point,
+  kinds: ReadonlySet<DropoffKind>,
+  official?: OfficialDirectory,
+): BinRadiusSummary {
+  const ranked = nearestBins(rows, point, kinds, {
+    radius: SEARCH_RADIUS_M,
+    limit: Number.MAX_SAFE_INTEGER,
+    official,
+  });
+  const within = ranked.filter(bin => bin.distance <= DISTRIBUTION_RADIUS_M);
+  const byKind = (Object.keys(DROPOFF_KIND_META) as DropoffKind[])
+    .filter(kind => kinds.has(kind))
+    .map(kind => ({
+      kind,
+      label: DROPOFF_KIND_META[kind].label,
+      count: within.filter(bin => bin.kind === kind && bin.precision === "exact").length,
+    }));
+  const nearest = within.length > 0 ? null : ranked[0] ?? null;
+  return {
+    radiusM: DISTRIBUTION_RADIUS_M,
+    exact: byKind.reduce((sum, item) => sum + item.count, 0),
+    approximate: within.filter(bin => bin.precision !== "exact").length,
+    byKind,
+    nearest,
+  };
+}
+
+export function formatBinRadiusSummary(summary: BinRadiusSummary, coarse: boolean, center: string): BinRadiusCopy {
+  const radiusLabel = formatNearbyDistance(summary.radiusM, false);
+  const notes = [
+    coarse ? `위치 오차가 커서 ${radiusLabel} 반경은 참고용이에요.` : "",
+    summary.approximate > 0 ? "종류별 수는 정확히 찍힌 등록 지점만 세어요." : "",
+  ].filter(Boolean);
+  const empty = summary.exact + summary.approximate > 0 ? null
+    : summary.nearest
+      ? `반경 ${radiusLabel} 안에는 없어요. 가장 가까운 곳은 ${binDistance(summary.nearest, coarse)}예요.`
+      : `반경 ${radiusLabel} 안에는 없어요.`;
+  return {
+    center: `기준 위치 · ${center}`,
+    total: summary.approximate > 0
+      ? `반경 ${radiusLabel} 등록 지점 ${summary.exact}곳 · 대략 위치 ${summary.approximate}곳`
+      : `반경 ${radiusLabel} 등록 지점 ${summary.exact}곳`,
+    kinds: summary.byKind.map(item => ({ kind: item.kind, text: `${item.label} ${item.count}곳` })),
+    note: notes.length ? notes.join(" ") : null,
+    empty,
+  };
 }
 
 function cachedJson<T>(code: string, schema: z.ZodType<T>, request: typeof fetch) {
