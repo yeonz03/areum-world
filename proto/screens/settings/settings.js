@@ -142,7 +142,7 @@ function sourcesSheet() {
   <dt>품목별 분리배출 방법</dt><dd>서울시 분리배출 기준과 안내 자료예요. 품목마다 결과 카드 아래에 출처가 적혀 있어요.</dd>
   <dt>사진 품목 판별</dt><dd>Google Gemini API가 물건과 재질을 제안해요. 판별 결과는 참고용이에요.</dd>
   <dt>주변 수거함</dt><dd>공공데이터포털 표준데이터예요. 실제 위치·운영과 다를 수 있어요.</dd>
-  <dt>우리 동네 지도</dt><dd>OpenFreeMap · OpenStreetMap 기여자(ODbL) · MapLibre</dd>
+  <dt>우리 동네 지도</dt><dd>OpenFreeMap · OpenStreetMap 기여자(ODbL) · MapLibre<br>걸어가는 길: FOSSGIS</dd>
 </dl><p class="note">자료가 실제와 다르면 구청 안내가 우선이에요.</p>`);
 }
 
@@ -152,6 +152,7 @@ function privacySheet() {
   <li>이름, 우리 동네, 배출 알림, 건물 규칙, 배출 기록은 이 브라우저에만 저장돼요. 로그인은 없어요.</li>
   <li>배출 완료를 누르면 모두의 배출 현황을 위해 무작위 기기 번호와 품목 이름·분류만 서버로 보내요. 이름과 사진은 보내지 않아요.</li>
   <li>사진으로 판별할 때만 사진을 서버를 거쳐 Google Gemini API로 보내요. 이 앱의 서버는 사진을 저장하지 않고, 학습에도 쓰지 않아요.</li>
+  <li>우리 동네에서 수거함까지 걸어가는 길을 볼 때만 내 위치를 외부 길찾기 서비스(FOSSGIS)로 보내요. 측정한 위치는 저장하지 않아요.</li>
 </ul><button class="btn wipe" type="button" data-act="wipe">이 기기의 데이터 지우기</button>`);
 }
 function wipeSheet() {
