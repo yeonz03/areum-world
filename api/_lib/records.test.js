@@ -8,7 +8,7 @@ const now = new Date('2026-12-18T10:00:00Z');
 
 test('기록: 올바른 값은 그대로, 품목은 이름·분류·수거통만 남긴다', () => {
   const r = parseRecord({ ...ok, items: [{ name: ' 투명 페트병 ', cat: 'pet', bin: '투명 페트병', material: 'PET', spr: 'x' }] }, now);
-  assert.deepEqual(r.items, [{ name: '투명 페트병', cat: 'pet', bin: '투명 페트병', rate: null }]);
+  assert.deepEqual(r.items, [{ name: '투명 페트병', cat: 'pet', bin: '투명 페트병', rate: null, guess: null, guessBin: null }]);
   assert.equal(r.region, 'dongdaemun:장안1동');
   assert.equal(r.at.toISOString(), '2026-12-18T09:00:00.000Z');
 });
@@ -41,6 +41,16 @@ test('맞아요·틀려요: 고른 품목에만 남기고, 모르는 값은 거�
   assert.equal(rate('fixed'), 'fixed');
   assert.equal(rate(undefined), null); // 고치기 전 앱이 보낸 기록도 받는다
   assert.throws(() => rate('great'), /요청/);
+});
+
+test('틀려요: 고치기 전 AI 판별을 함께 남긴다', () => {
+  const one = (x) => { const { rate, guess, guessBin } = parseRecord({ ...ok, items: [{ ...ok.items[0], ...x }] }, now).items[0]; return [rate, guess, guessBin]; };
+  assert.deepEqual(one({ rate: 'fixed', guess: ' 색깔 페트병 ', guessBin: '플라스틱류' }), ['fixed', '색깔 페트병', '플라스틱류']);
+  assert.deepEqual(one({ rate: 'fixed' }), ['fixed', null, null]); // 고치기 전 앱이 보낸 기록도 받는다
+  assert.deepEqual(one({ rate: 'good', guess: '색깔 페트병', guessBin: '플라스틱류' }), ['good', null, null]); // 맞았으면 품목과 같으니 남기지 않는다
+  assert.deepEqual(one({ guess: '색깔 페트병' }), [null, null, null]);
+  assert.throws(() => one({ rate: 'fixed', guess: 'x'.repeat(41) }), /요청/);
+  assert.throws(() => one({ rate: 'fixed', guess: { a: 1 } }), /요청/);
 });
 
 test('지우기: 기기 번호와 기록 id가 맞아야 한다', () => {

@@ -1,5 +1,5 @@
 // [배포 3단계] 배출 기록을 서버(Neon DB)에도 보낸다 → /api/records. 2026-12-18
-// 기기마다 무작위 번호만 보내고 이름·사진·재질은 보내지 않는다. 판별 결과에 누른 맞아요·틀려요는 품목과 함께 보낸다. 서버가 없거나 실패해도 폰 기록(aw.records)은 그대로 남고, 못 보낸 것은 나중에 다시 보낸다(2026-12-23).
+// 기기마다 무작위 번호만 보내고 이름·사진·재질은 보내지 않는다. 판별 결과에 누른 맞아요·틀려요와 고치기 전 AI 판별은 품목과 함께 보낸다. 서버가 없거나 실패해도 폰 기록(aw.records)은 그대로 남고, 못 보낸 것은 나중에 다시 보낸다(2026-12-23).
 export const DEVICE_KEY = 'aw.device';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const randomUUID = () => (globalThis.crypto?.randomUUID?.() // https·localhost가 아니면 없을 수 있어 직접 만든다
@@ -10,9 +10,9 @@ export function deviceId(store = localStorage) {
   if (!UUID.test(id ?? '')) { id = randomUUID(); store.setItem(DEVICE_KEY, id); }
   return id;
 }
-export const recordPayload = (record, region, device, rates = []) => ({
+export const recordPayload = (record, region, device, marks = []) => ({
   device, id: record.id, at: record.at, region: region || null,
-  items: record.items.map(({ name, cat, bin }, i) => ({ name, cat, bin: bin ?? null, ...(rates[i] && { rate: rates[i] }) })),
+  items: record.items.map(({ name, cat, bin }, i) => ({ name, cat, bin: bin ?? null, ...marks[i] })),
 });
 
 // 서버에 아직 반영하지 못한 일. 인터넷이 끊겨도 잃지 않게 적어 두고, 보낸 뒤에 지운다. 앱을 열 때와 인터넷이 다시 연결될 때 이어서 보낸다
@@ -23,7 +23,7 @@ const read = (store) => { try { const v = JSON.parse(store.getItem(OUTBOX_KEY));
 const write = (store, list) => { try { store.setItem(OUTBOX_KEY, JSON.stringify(list)); return true; } catch { return false; } };
 const keyOf = (e) => `${e.op} ${e.device} ${e.id}`;
 const queue = (store, e) => write(store, [...read(store).filter((x) => x.device !== e.device || x.id !== e.id), e]);
-const saving = (record, region, rates, store) => { const device = deviceId(store); return { op: 'save', device, id: record.id, body: recordPayload(record, region, device, rates) }; };
+const saving = (record, region, marks, store) => { const device = deviceId(store); return { op: 'save', device, id: record.id, body: recordPayload(record, region, device, marks) }; };
 
 // keepalive: 바로 다른 화면으로 넘어가도 요청은 끝까지 간다
 function request({ op, device, id, body }, send) {
@@ -53,8 +53,8 @@ async function run(store, send) {
   return read(store).length;
 }
 
-export function sendRecord(record, region, rates, store = localStorage, send = fetch) {
-  const e = saving(record, region, rates, store);
+export function sendRecord(record, region, marks, store = localStorage, send = fetch) {
+  const e = saving(record, region, marks, store);
   if (queue(store, e)) return flush(store, send);
   return request(e, send).then(() => 0, () => 0); // 저장 공간이 없어 적어 두지 못하면 한 번만 보낸다
 }

@@ -33,11 +33,16 @@ export const confirmItem = (session, index) => ({ ...session, found: session.fou
 export const rateGood = (session, index) => ({ ...session, found: session.found.map((f, i) => (i === index ? { ...f, good: !f.good } : f)) });
 
 // [H5] 고른 번호 하나만 바꾼다. 나머지 품목은 그대로 둔다
+// before는 AI의 첫 판별. 여러 번 고쳐도 남기고, 첫 판별로 되돌아오면 고치지 않은 것과 같다
 export function correct(session, index, key) {
-  return { ...session, found: session.found.map((f, i) => (i === index && f.key !== key ? { ...f, key, before: f.key, good: false } : f)) };
+  const fix = (f, first = f.before ?? f.key) => ({ ...f, key, before: key === first ? null : first, good: false });
+  return { ...session, found: session.found.map((f, i) => (i === index && f.key !== key ? fix(f) : f)) };
 }
-// 품목마다 맞아요('good')·틀려요('fixed', 다른 품목으로 고침)·안 고름(null). 사진을 AI가 판별한 때만 센다
-export const ratesOf = ({ kind, demo, found }) => found.map((f) => (kind !== 'photo' || demo ? null : f.before ? 'fixed' : f.good ? 'good' : null));
+// 품목마다 서버로 보낼 표시: 맞아요(good) · 틀려요(fixed, 다른 품목으로 고침. 고치기 전 AI 판별도 함께) · 안 고름(null). 사진을 AI가 판별한 때만 센다
+export function marksOf({ kind, demo, found }, items) {
+  const wrong = (it) => ({ rate: 'fixed', ...(it && { guess: it.name, guessBin: it.bin }) });
+  return found.map((f) => (kind !== 'photo' || demo ? null : f.before ? wrong(items[f.before]) : f.good ? { rate: 'good' } : null));
+}
 export function undoCorrect(session, index) {
   return { ...session, found: session.found.map((f, i) => (i === index && f.before ? { ...f, key: f.before, before: null } : f)) };
 }
