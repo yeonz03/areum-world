@@ -39,9 +39,10 @@ export function correct(session, index, key) {
   return { ...session, found: session.found.map((f, i) => (i === index && f.key !== key ? fix(f) : f)) };
 }
 // 품목마다 서버로 보낼 표시: 맞아요(good) · 틀려요(fixed, 다른 품목으로 고침. 고치기 전 AI 판별도 함께) · 안 고름(null). 사진을 AI가 판별한 때만 센다
-export function marksOf({ kind, demo, found }, items) {
-  const wrong = (it) => ({ rate: 'fixed', ...(it && { guess: it.name, guessBin: it.bin }) });
-  return found.map((f) => (kind !== 'photo' || demo ? null : f.before ? wrong(items[f.before]) : f.good ? { rate: 'good' } : null));
+// shotOf(f)는 고친 물건만 자른 사진. 저장하지 않으려면 null을 준다
+export function marksOf({ kind, demo, found }, items, shotOf = () => null) {
+  const wrong = (it, photo) => ({ rate: 'fixed', ...(it && { guess: it.name, guessBin: it.bin }), ...(photo && { photo }) });
+  return found.map((f) => (kind !== 'photo' || demo ? null : f.before ? wrong(items[f.before], shotOf(f)) : f.good ? { rate: 'good' } : null));
 }
 export function undoCorrect(session, index) {
   return { ...session, found: session.found.map((f, i) => (i === index && f.before ? { ...f, key: f.before, before: null } : f)) };

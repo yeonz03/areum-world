@@ -63,7 +63,7 @@
 |---|---|---|
 | 홈·가이드·설정 | HTML·CSS·JavaScript (빌드 없음) | 사진·이름 판별, 배출 일정, 배출 방법, 내 정보 |
 | 우리 동네 | React·Three.js·MapLibre (Vite 빌드) | 수거함 지도, 자라는 마을, 배출도감 |
-| 사진 판별 서버 | Vercel 서버 함수 · Python (`api/home/detect.py`) | 사진을 Google Gemini에 보내 물건·재질·위치를 받음. 사진은 저장하지 않음 |
+| 사진 판별 서버 | Vercel 서버 함수 · Python (`api/home/detect.py`) | 사진을 Google Gemini에 보내 물건·재질·위치를 받음. 찍은 사진 전체는 저장하지 않음 |
 | 배출 기록 서버 | Vercel 서버 함수 · Node.js (`api/records.js`) | 배출 기록 저장·되돌리기·집계 |
 | 별명 서버 | Vercel 서버 함수 · Node.js (`api/profile.js`) | 별명 등록·지우기, 겹치는 별명 막기 |
 | 데이터베이스 | Neon PostgreSQL | 배출 기록과 별명 보관 |
@@ -86,7 +86,7 @@
 - **인터넷이 끊겼을 때**　못 보낸 기록은 기기에 적어 두었다가(`aw.outbox`) 다시 연결되거나 앱을 열 때 보냅니다.
 - **지우기**　설정의 [내 정보는 이렇게 다뤄요] → [이 기기의 데이터 지우기]를 누르면 기기와 데이터베이스의 기록·별명을 함께 지웁니다. 지운 별명은 다시 쓸 수 있습니다.
 
-`records` 표는 버린 물건 하나가 한 줄입니다: `device`(기기 번호) · `rec_id`(배출 건) · `idx`(건 안의 순서) · `at`(시각) · `region`(동네) · `name` · `cat` · `bin`(품목·분류·버린 통) · `rate`(맞아요 `good`, 틀려요 `fixed`) · `guess` · `guess_bin`(틀려요일 때 AI가 처음 판별한 품목과 버리는 곳. AI가 무엇을 헷갈리는지 모아 개선에 쓴다). `profiles` 표는 기기 하나가 한 줄입니다: `device` · `name`(별명) · `name_key`(겹치는지 보는 값) · `updated`. 두 표는 `device`로 이어지고, 서버가 처음 실행될 때 저절로 만들어집니다.
+`records` 표는 버린 물건 하나가 한 줄입니다: `device`(기기 번호) · `rec_id`(배출 건) · `idx`(건 안의 순서) · `at`(시각) · `region`(동네) · `name` · `cat` · `bin`(품목·분류·버린 통) · `rate`(맞아요 `good`, 틀려요 `fixed`) · `guess` · `guess_bin`(틀려요일 때 AI가 처음 판별한 품목과 버리는 곳. AI가 무엇을 헷갈리는지 모아 개선에 쓴다) · `photo`(틀려요일 때 그 물건만 자른 JPEG의 `data:` 주소. 라벨링용이며 공개 집계에는 나오지 않고, 설정에서 '사진 수집 동의'를 켠 사람의 것만 있다). `profiles` 표는 기기 하나가 한 줄입니다: `device` · `name`(별명) · `name_key`(겹치는지 보는 값) · `updated`. 두 표는 `device`로 이어지고, 서버가 처음 실행될 때 저절로 만들어집니다.
 
 ## 내 컴퓨터에서 실행하기
 

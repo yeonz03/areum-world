@@ -1,12 +1,16 @@
-// [배포 3단계] 배출 기록 검사. 기기 번호(무작위)만 받고 이름·사진은 받지 않는다 (2026-12-18).
+// [배포 3단계] 배출 기록 검사. 기기 번호(무작위)만 받고 이름은 받지 않는다 (2026-12-18). 사진은 틀려요로 고친 물건만, 그 부분만 자른 것을 받는다 (2026-12-23).
 // 분류 목록은 홈 items.js·server.py와 같다.
 export const CATS = ['vinyl', 'pet', 'plastic', 'paper', 'carton', 'can', 'glass', 'styro', 'food', 'special', 'bulky', 'general'];
 const RATES = ['good', 'fixed']; // 사진 판별 결과에 [맞아요]를 누름 / [틀려요]를 눌러 다른 품목으로 고침
 const DEVICE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const MAX_PHOTO = 150000; // 사진 한 장의 글자 수(base64). 약 110KB
+const PHOTO = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/;
 const REC_ID = /^[\w-]{1,40}$/;
 const REGION = /^[a-z]+:[^\t\r\n;'"\\]{1,30}$/; // 관리구역 id. '용신동 (용두·신설)'처럼 띄어쓰기가 있는 동네도 있다
 
 const fail = () => { throw new Error('요청 형식이 달라요.'); };
+// 사진이 이상하면 사진만 버리고 기록은 남긴다
+const shot = (v) => (typeof v === 'string' && v.length <= MAX_PHOTO && PHOTO.test(v) ? v : null);
 const text = (v, max) => (typeof v === 'string' && v.trim() && [...v.trim()].length <= max ? v.trim() : fail());
 
 export function parseRecord(body, now = new Date()) {
@@ -21,7 +25,7 @@ export function parseRecord(body, now = new Date()) {
     device, id, at: when, region: region ?? null,
     items: items.map((x) => {
       const rate = x?.rate == null ? null : RATES.includes(x.rate) ? x.rate : fail(), wrong = (v, max) => (rate !== 'fixed' || v == null ? null : text(v, max));
-      return { name: text(x?.name, 40), cat: CATS.includes(x?.cat) ? x.cat : fail(), bin: x?.bin == null ? null : text(x.bin, 20), rate, guess: wrong(x.guess, 40), guessBin: wrong(x.guessBin, 20) }; // guess: 고치기 전 AI 판별
+      return { name: text(x?.name, 40), cat: CATS.includes(x?.cat) ? x.cat : fail(), bin: x?.bin == null ? null : text(x.bin, 20), rate, guess: wrong(x.guess, 40), guessBin: wrong(x.guessBin, 20), photo: rate === 'fixed' ? shot(x.photo) : null }; // guess: 고치기 전 AI 판별
     }),
   };
 }

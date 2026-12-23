@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRecord, parseDelete } from './records.js';
+import { parseRecord, parseDelete, MAX_PHOTO } from './records.js';
 
 const DEV = '3f2a9c1e-4b7d-4e2a-9c1f-0a1b2c3d4e5f';
 const ok = { device: DEV, id: '1797580000000-ab12cd', at: '2026-12-18T09:00:00.000Z', region: 'dongdaemun:장안1동', items: [{ name: '투명 페트병', cat: 'pet', bin: '투명 페트병' }] };
@@ -8,7 +8,7 @@ const now = new Date('2026-12-18T10:00:00Z');
 
 test('기록: 올바른 값은 그대로, 품목은 이름·분류·수거통만 남긴다', () => {
   const r = parseRecord({ ...ok, items: [{ name: ' 투명 페트병 ', cat: 'pet', bin: '투명 페트병', material: 'PET', spr: 'x' }] }, now);
-  assert.deepEqual(r.items, [{ name: '투명 페트병', cat: 'pet', bin: '투명 페트병', rate: null, guess: null, guessBin: null }]);
+  assert.deepEqual(r.items, [{ name: '투명 페트병', cat: 'pet', bin: '투명 페트병', rate: null, guess: null, guessBin: null, photo: null }]);
   assert.equal(r.region, 'dongdaemun:장안1동');
   assert.equal(r.at.toISOString(), '2026-12-18T09:00:00.000Z');
 });
@@ -51,6 +51,15 @@ test('틀려요: 고치기 전 AI 판별을 함께 남긴다', () => {
   assert.deepEqual(one({ guess: '색깔 페트병' }), [null, null, null]);
   assert.throws(() => one({ rate: 'fixed', guess: 'x'.repeat(41) }), /요청/);
   assert.throws(() => one({ rate: 'fixed', guess: { a: 1 } }), /요청/);
+});
+
+test('틀려요 사진: 고친 물건의 작은 JPEG만 받고, 이상한 사진은 사진만 버린다', () => {
+  const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+  const photo = (x) => parseRecord({ ...ok, items: [{ ...ok.items[0], rate: 'fixed', ...x }] }, now).items[0].photo;
+  assert.equal(photo({ photo: JPEG }), JPEG);
+  assert.equal(photo({}), null);
+  for (const rate of ['good', null]) assert.equal(photo({ rate, photo: JPEG }), null); // 고치지 않은 물건의 사진은 저장하지 않는다
+  for (const bad of ['data:image/png;base64,iVBORw0KGgo=', 'data:text/html;base64,/9j/4AAQ', 'https://example.com/a.jpg', 'data:image/jpeg;base64,/9j/<script>', JPEG + '\n', 7, {}, 'data:image/jpeg;base64,/9j/' + 'A'.repeat(MAX_PHOTO)]) assert.equal(photo({ photo: bad }), null);
 });
 
 test('지우기: 기기 번호와 기록 id가 맞아야 한다', () => {
