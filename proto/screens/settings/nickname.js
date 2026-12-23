@@ -1,6 +1,6 @@
 // 별명을 서버에 등록한다 → /api/profile. 같은 별명은 한 기기만 쓸 수 있다. 홈 인트로와 설정이 같이 쓴다
 //   aw.profile = { name, saved }   saved: true 등록함 · false 아직 못 보냄 · 없으면 서버로 보내지 않던 때(2026-12-23 전) 적은 이름
-import { PROFILE_KEY, cleanName, writeProfile } from './profile.js';
+import { PROFILE_KEY, DEFAULT_NAME, cleanName, writeProfile } from './profile.js';
 import { deviceId } from '../home/sync.js';
 
 export const MESSAGES = {
@@ -17,6 +17,11 @@ async function post(name, store, send) {
   } catch { return 'later'; } // 인터넷이 끊겼거나 너무 늦다
 }
 
+// 등록할 별명이 있는지. 별명을 바꿨거나, 전에 적고 아직 등록하지 않았으면 true. 그림만 바꿀 때는 false
+export function needsClaim(text, store = localStorage) {
+  const { name, saved } = stored(store);
+  return cleanName(text) !== (cleanName(name) || DEFAULT_NAME) || (!!name && saved !== true);
+}
 // 'ok' 등록함 · 'later' 이 기기에만 저장하고 나중에 등록 · 'taken' · 'bad' · 'empty'
 export async function claim(text, store = localStorage, send = fetch) {
   const name = cleanName(text);
