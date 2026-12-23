@@ -36,6 +36,8 @@ export const rateGood = (session, index) => ({ ...session, found: session.found.
 export function correct(session, index, key) {
   return { ...session, found: session.found.map((f, i) => (i === index && f.key !== key ? { ...f, key, before: f.key, good: false } : f)) };
 }
+// 품목마다 맞아요('good')·틀려요('fixed', 다른 품목으로 고침)·안 고름(null). 사진을 AI가 판별한 때만 센다
+export const ratesOf = ({ kind, demo, found }) => found.map((f) => (kind !== 'photo' || demo ? null : f.before ? 'fixed' : f.good ? 'good' : null));
 export function undoCorrect(session, index) {
   return { ...session, found: session.found.map((f, i) => (i === index && f.before ? { ...f, key: f.before, before: null } : f)) };
 }

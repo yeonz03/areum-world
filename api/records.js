@@ -1,7 +1,7 @@
 // [배포 3단계] /api/records — 배출 기록 저장(POST)·되돌리기(DELETE)·집계(GET). DB는 Neon (DATABASE_URL, Vercel이 넣어 줌)
-//   POST   { device, id, at, region, items:[{name,cat,bin}] }  홈 [배출 완료]
+//   POST   { device, id, at, region, items:[{name,cat,bin,rate?}] }  홈 [배출 완료]
 //   DELETE ?device=&id=                                        홈 [되돌리기]
-//   GET    ?region=<관리구역 id 또는 구 id, 없으면 전체>&days=<최근 며칠, 없으면 전체 기간> → { total, byCat, topItems, byGu }
+//   GET    ?region=<관리구역 id 또는 구 id, 없으면 전체>&days=<최근 며칠, 없으면 전체 기간> → { total, byCat, topItems, byGu, rated }
 import { neon } from '@neondatabase/serverless';
 import { parseRecord, parseDelete, parseDays, statCat, countByCat } from './_lib/records.js';
 
@@ -11,7 +11,9 @@ let ready = null;
 const setup = () => (ready ??= sql`CREATE TABLE IF NOT EXISTS records (
   device text NOT NULL, rec_id text NOT NULL, idx int NOT NULL,
   at timestamptz NOT NULL, region text, name text NOT NULL, cat text NOT NULL, bin text,
-  created timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (device, rec_id, idx))`.catch((e) => { ready = null; throw e; }));
+  created timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (device, rec_id, idx))`
+  .then(() => sql`ALTER TABLE records ADD COLUMN IF NOT EXISTS rate text`) // 맞아요·틀려요(2026-12-23 추가). 전에 쌓인 기록은 비어 있다
+  .catch((e) => { ready = null; throw e; }));
 
 const send = (res, code, obj) => res.status(code).setHeader('Cache-Control', 'no-store').json(obj);
 
@@ -25,8 +27,10 @@ async function summary(region, daysText) {
   const byBin = await sql`SELECT cat, bin, count(*)::int AS n FROM records WHERE (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since}) GROUP BY cat, bin`;
   const top = await sql`SELECT name, cat, max(bin) AS bin, count(*)::int AS n FROM records WHERE (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since}) GROUP BY name, cat ORDER BY n DESC, name LIMIT 10`;
   const byGu = await sql`SELECT split_part(region, ':', 1) AS gu, count(*)::int AS n FROM records WHERE region IS NOT NULL AND (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since}) GROUP BY gu ORDER BY n DESC`;
+  const rates = await sql`SELECT rate, count(*)::int AS n FROM records WHERE rate IS NOT NULL AND (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since}) GROUP BY rate`;
+  const rated = { good: 0, fixed: 0, ...Object.fromEntries(rates.map((x) => [x.rate, x.n])) };
   const topItems = top.map(({ name, cat, bin, n }) => ({ name, cat: statCat({ cat, bin }), n }));
-  return { region: r, days, total, byCat: countByCat(byBin), topItems, byGu };
+  return { region: r, days, total, byCat: countByCat(byBin), topItems, byGu, rated };
 }
 
 export default async function handler(req, res) {
@@ -37,8 +41,8 @@ export default async function handler(req, res) {
       // JSON만 받는다: 다른 사이트가 몰래 기록을 넣지 못하게 (홈 server.py와 같은 방식)
       if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return send(res, 415, { error: 'JSON만 받아요.' });
       const r = parseRecord(req.body);
-      await Promise.all(r.items.map((x, i) => sql`INSERT INTO records (device, rec_id, idx, at, region, name, cat, bin)
-        VALUES (${r.device}, ${r.id}, ${i}, ${r.at.toISOString()}, ${r.region}, ${x.name}, ${x.cat}, ${x.bin}) ON CONFLICT DO NOTHING`));
+      await Promise.all(r.items.map((x, i) => sql`INSERT INTO records (device, rec_id, idx, at, region, name, cat, bin, rate)
+        VALUES (${r.device}, ${r.id}, ${i}, ${r.at.toISOString()}, ${r.region}, ${x.name}, ${x.cat}, ${x.bin}, ${x.rate}) ON CONFLICT DO NOTHING`));
       return send(res, 201, { saved: r.items.length });
     }
     if (req.method === 'DELETE') {

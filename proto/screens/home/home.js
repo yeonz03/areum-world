@@ -2,7 +2,7 @@
 import { ITEMS, CATS, FREQUENT, SAMPLE_PHOTO, SOURCES, searchItems, guideUrl, addAiItem } from './items.js';
 import { REGION_KEY, REGIONS, KINDS, DAY_NAMES, readRegion, searchZones, signalOf, daysOf, offReason, timesOf, restsOf, thisWeek } from './schedule.js';
 import { askServer, NoServer } from './detect.js';
-import { createRecords, newSession, correct, undoCorrect, needsCheck, confirmItem, rateGood, recordTitle, recordDate } from './records.js';
+import { createRecords, newSession, correct, undoCorrect, needsCheck, confirmItem, rateGood, ratesOf, recordTitle, recordDate } from './records.js';
 import { logo, icon, bin, item, cloud, step, part, recycleMark, thumb } from './sprites.js';
 import { thumbOf } from './item-art.js';
 import { DETAILS, CAT_STEPS } from './details.js';
@@ -712,7 +712,7 @@ const ACTS = {
   unfix: () => { keep(undoCorrect(session, session.index)); redraw(); },
   complete() {
     if (records.complete(session, ITEMS)) {
-      sendRecord(records.list()[0], localStorage.getItem(REGION_KEY));
+      sendRecord(records.list()[0], localStorage.getItem(REGION_KEY), ratesOf(session));
       // 홈으로 돌아가면 친구들이 이 물건들을 받아먹는다 (분류마다 하나, 최대 3개)
       const seen = new Set(), ate = [];
       session.found.forEach((f) => { const it = ITEMS[f.key]; if (it && RING.includes(it.cat) && !seen.has(it.cat) && ate.length < 3) { seen.add(it.cat); ate.push({ cat: it.cat, spr: it.spr, name: nameOf(f) }); } });
