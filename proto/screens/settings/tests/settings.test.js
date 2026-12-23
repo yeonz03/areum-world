@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PROFILE_KEY, DEFAULT_NAME, readProfile, cleanName, writeProfile, AVATAR } from '../profile.js';
+import { PROFILE_KEY, DEFAULT_NAME, readProfile, cleanName, writeProfile } from '../profile.js';
 import { ALARM_KEY, readAlarm, writeAlarm, dueKinds, isDue } from '../alarm.js';
 import { findZone } from '../../home/schedule.js';
 
@@ -24,11 +24,6 @@ test('이름: 앞뒤 공백을 빼고 10자까지, 빈 이름은 저장하지 �
   assert.equal(readProfile(s).name, '하윤');
   assert.equal(writeProfile(s, ' 연재 '), true);
   assert.deepEqual(JSON.parse(s.getItem(PROFILE_KEY)), { name: '연재' });
-});
-
-test('프로필 사진: 12×12 도트', () => {
-  assert.equal(AVATAR.length, 12);
-  assert.ok(AVATAR.every((r) => r.length === 12));
 });
 
 test('알림: 처음엔 꺼짐·저녁 7시, 이상한 값은 기본값', () => {

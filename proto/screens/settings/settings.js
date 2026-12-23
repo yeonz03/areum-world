@@ -1,8 +1,9 @@
 // [AW-04 설정] 내 정보(이름) · S1 우리 동네 선택 · S2 배출 알림 · 우리 건물 규칙 · 데이터 출처 · 개인정보 안내. 디자인과 자료는 홈 것을 그대로 쓴다 (README 참고)
 import { icon, logo } from '../home/sprites.js';
 import { REGIONS, REGION_KEY, readRegion, searchZones } from '../home/schedule.js';
-import { readProfile, avatarSvg, dots, NAME_MAX } from './profile.js';
-import { claim, register, MESSAGES } from './nickname.js';
+import { readProfile, dots, NAME_MAX } from './profile.js';
+import { PICTURE_KEY, PICTURES, readPicture, writePicture } from './pictures.js';
+import { claim, register, needsClaim, MESSAGES } from './nickname.js';
 import { readAlarm, writeAlarm, askPermission, startAlarm } from './alarm.js';
 import { BUILDING_KEY, LIMITS, readBuilding, writeBuilding, setBuildingOn, removeBuilding, buildingSummary, clearAw, recordIds } from './building.js';
 import { removeAll, flush, OUTBOX_KEY } from '../home/sync.js';
@@ -30,7 +31,7 @@ function draw(focus) {
   const { name } = readProfile(), r = region(), a = readAlarm(), b = readBuilding();
   app.innerHTML = `<header class="top home"><span class="logo spr" aria-hidden="true">${logo()}</span><h1 tabindex="-1">설정</h1></header>
 <main>
-  <section class="pbox me" aria-label="내 정보"><span class="av">${avatarSvg()}</span><p class="name"><b>${esc(name)}</b><button class="iconbtn" data-act="name" aria-label="별명 수정">${pen()}</button></p><p class="guest">로그인 없이 이 기기에서 쓰는 중이에요</p></section>
+  <section class="pbox me" aria-label="내 정보"><span class="av">${readPicture().art()}</span><p class="name"><b>${esc(name)}</b><button class="iconbtn" data-act="name" aria-label="프로필 수정">${pen()}</button></p><p class="guest">로그인 없이 이 기기에서 쓰는 중이에요</p></section>
   <section class="pbox rows" aria-label="동네와 알림">
     <button class="row" data-act="region">${icon('pin')}우리 동네<span class="val">${r.state === 'ok' ? esc(r.label) : '동네 선택'}</span>${icon('next')}</button>
     <div class="row">${icon('clock')}<span id="al">배출 알림</span><button class="sw" role="switch" aria-checked="${a.on}" aria-labelledby="al" data-act="alarm"></button></div>
@@ -65,22 +66,25 @@ function closeSheet(refocus = true) {
   if (refocus && opener) $(`[data-act="${opener}"]`)?.focus();
 }
 
-/* ---------- 별명 ---------- */
+/* ---------- 프로필 (그림 · 별명) ---------- */
 function nameSheet() {
-  openSheet('별명 수정', `<form id="nf"><label class="field"><span class="sr-only">별명</span><input id="nm" name="name" maxlength="${NAME_MAX}" autocomplete="nickname" enterkeyhint="done" value="${esc(readProfile().name)}" aria-describedby="nt"></label><p class="why" id="nt" role="status"></p><button class="btn-big" type="submit">저장</button></form>`);
-  const input = $('#nm'); input.focus(); input.select();
+  const { name } = readProfile(), now = readPicture().id;
+  openSheet('프로필 수정', `<form id="nf"><fieldset class="pics"><legend class="sr-only">그림</legend>${PICTURES.map(({ id, label, art }) => `<label><input class="sr-only" type="radio" name="pic" value="${id}"${id === now ? ' checked' : ''}><span class="sr-only">${label}</span>${art()}</label>`).join('')}</fieldset><label class="field"><span class="sr-only">별명</span><input id="nm" name="name" maxlength="${NAME_MAX}" autocomplete="nickname" enterkeyhint="done" value="${esc(name)}" aria-describedby="nt"></label><p class="why" id="nt" role="status"></p><button class="btn-big" type="submit">저장</button></form>`);
 }
 async function saveName(e) {
   e.preventDefault();
   const form = e.target, input = form.elements.name, button = form.querySelector('button');
   if (button.disabled) return;
+  // 그림은 별명이 겹치거나 인터넷이 끊겨도 바로 저장한다
+  try { writePicture(localStorage, form.elements.pic.value); } catch { toast('이 기기에 저장하지 못했어요.'); return; }
+  draw();
   button.disabled = input.readOnly = true;
-  const result = await claim(input.value);
+  const result = needsClaim(input.value) ? await claim(input.value) : 'ok';
   button.disabled = input.readOnly = false;
   if (MESSAGES[result]) { if (form.isConnected) { $('#nt').textContent = MESSAGES[result]; input.focus(); } return; }
   if (form.isConnected) closeSheet(false); // 기다리는 동안 다른 창을 열었으면 그 창은 닫지 않는다
   if (sheetEl.hidden) draw('[data-act="name"]');
-  if (result === 'later') toast('이 기기에 저장했어요. 겹치는 별명인지는 인터넷이 연결되면 확인할게요'); else say(`별명을 ${readProfile().name}(으)로 바꿨어요`);
+  if (result === 'later') toast('이 기기에 저장했어요. 겹치는 별명인지는 인터넷이 연결되면 확인할게요'); else say('프로필을 저장했어요');
 }
 
 /* ---------- 우리 동네 (S1) ---------- */
@@ -211,7 +215,7 @@ document.addEventListener('input', (e) => { if (e.target.id === 'rq') findRegion
 document.addEventListener('change', (e) => { if (e.target.id === 'at') saveTime(e.target); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { alarmAfterRegion = false; closeSheet(); } });
 // 다른 창(홈)에서 동네를 바꾸면 따라 바꾼다
-addEventListener('storage', (e) => { if ([REGION_KEY, 'aw.profile', 'aw.alarm', BUILDING_KEY, null].includes(e.key) && sheetEl.hidden) draw(); });
+addEventListener('storage', (e) => { if ([REGION_KEY, 'aw.profile', PICTURE_KEY, 'aw.alarm', BUILDING_KEY, null].includes(e.key) && sheetEl.hidden) draw(); });
 
 draw();
 startAlarm();
