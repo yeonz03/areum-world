@@ -1,5 +1,5 @@
 // [설정] 내 정보: 이름 하나만 고친다 (2026-12-18 결정). 프로필 사진은 발표자료 페르소나 도트 그림으로 고정
-export const PROFILE_KEY = 'aw.profile'; // {"name":"하윤"} — PRD 6.2에 없는 새 키 (README 참고)
+export const PROFILE_KEY = 'aw.profile'; // {"name":"하윤","saved":true} — PRD 6.2에 없는 새 키 (README 참고)
 export const DEFAULT_NAME = '하윤';
 export const NAME_MAX = 10;
 
@@ -8,11 +8,11 @@ export function readProfile(storage = localStorage) {
   try { const name = cleanName(JSON.parse(storage.getItem(PROFILE_KEY))?.name); if (name) return { name }; } catch { /* 깨진 값은 처음 값으로 */ }
   return { name: DEFAULT_NAME };
 }
-// 빈 이름은 저장하지 않는다
-export function writeProfile(storage, text) {
+// 빈 이름은 저장하지 않는다. saved: 서버에 등록했는지 (nickname.js)
+export function writeProfile(storage, text, saved) {
   const name = cleanName(text);
   if (!name) return false;
-  storage.setItem(PROFILE_KEY, JSON.stringify({ name }));
+  storage.setItem(PROFILE_KEY, JSON.stringify({ name, saved }));
   return true;
 }
 

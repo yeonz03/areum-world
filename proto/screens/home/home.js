@@ -10,6 +10,7 @@ import { dotItem, drawCrop } from './dots.js';
 import { openCamera, stopStream, grabFrame, readPhoto, cameraProblem } from './camera.js';
 import { welcome } from './intro.js';
 import { startAlarm } from '../settings/alarm.js';
+import { register, MESSAGES } from '../settings/nickname.js';
 import { sendRecord, removeRecord, resend, flush } from './sync.js'; // 배출 기록을 서버(Neon)에도 보낸다 (배포 3단계) // 설정 S2 배출 알림: 홈이 열려 있을 때도 정한 시각에 알린다
 
 const app = document.getElementById('app');
@@ -785,10 +786,11 @@ opened = true;
 // 스플래시·인트로가 끝나면 홈 인사를 시작한다. 그림에 문제가 생겨도 홈은 열린다
 const introEl = document.getElementById('intro');
 if (start !== 'home') introEl.hidden = true;
-welcome(introEl, app).catch(() => { introEl.hidden = true; app.inert = false; document.body.style.overflow = ''; }).then((next) => { if (next === 'region') regionSheet(); else if (start === 'home') intro(); });
+const greeted = welcome(introEl, app).catch(() => { introEl.hidden = true; app.inert = false; document.body.style.overflow = ''; }).then((next) => { if (next === 'region') regionSheet(); else if (start === 'home') intro(); });
 // 배출 시간이 바뀌면 신호등도 바뀐다
 setInterval(() => { if (screen === 'home' && sheetEl.hidden) { const old = $('#signal > .signal'); if (old && document.activeElement !== old) old.outerHTML = signalHTML(); } }, 60000);
 startAlarm();
-// 서버에 못 보낸 배출 기록을 이어서 보낸다
-resend(records.list(), localStorage.getItem(REGION_KEY));
-addEventListener('online', () => flush());
+// 서버에 못 보낸 배출 기록과 별명을 이어서 보낸다. 알림이 스플래시에 가리지 않게 홈이 열린 뒤에 등록한다
+const registerName = () => register().then((r) => { if (r === 'taken') toast(`${MESSAGES.taken}. 설정에서 바꿔 주세요.`); });
+Promise.all([greeted, resend(records.list(), localStorage.getItem(REGION_KEY))]).then(registerName);
+addEventListener('online', () => flush().then(registerName));

@@ -1,7 +1,8 @@
 // [AW-04 설정] 내 정보(이름) · S1 우리 동네 선택 · S2 배출 알림 · 우리 건물 규칙 · 데이터 출처 · 개인정보 안내. 디자인과 자료는 홈 것을 그대로 쓴다 (README 참고)
 import { icon, logo } from '../home/sprites.js';
 import { REGIONS, REGION_KEY, readRegion, searchZones } from '../home/schedule.js';
-import { readProfile, writeProfile, avatarSvg, dots, NAME_MAX } from './profile.js';
+import { readProfile, avatarSvg, dots, NAME_MAX } from './profile.js';
+import { claim, register, MESSAGES } from './nickname.js';
 import { readAlarm, writeAlarm, askPermission, startAlarm } from './alarm.js';
 import { BUILDING_KEY, LIMITS, readBuilding, writeBuilding, setBuildingOn, removeBuilding, buildingSummary, clearAw, recordIds } from './building.js';
 import { removeAll, flush, OUTBOX_KEY } from '../home/sync.js';
@@ -29,7 +30,7 @@ function draw(focus) {
   const { name } = readProfile(), r = region(), a = readAlarm(), b = readBuilding();
   app.innerHTML = `<header class="top home"><span class="logo spr" aria-hidden="true">${logo()}</span><h1 tabindex="-1">설정</h1></header>
 <main>
-  <section class="pbox me" aria-label="내 정보"><span class="av">${avatarSvg()}</span><p class="name"><b>${esc(name)}</b><button class="iconbtn" data-act="name" aria-label="이름 수정">${pen()}</button></p><p class="guest">로그인 없이 이 기기에서 쓰는 중이에요</p></section>
+  <section class="pbox me" aria-label="내 정보"><span class="av">${avatarSvg()}</span><p class="name"><b>${esc(name)}</b><button class="iconbtn" data-act="name" aria-label="별명 수정">${pen()}</button></p><p class="guest">로그인 없이 이 기기에서 쓰는 중이에요</p></section>
   <section class="pbox rows" aria-label="동네와 알림">
     <button class="row" data-act="region">${icon('pin')}우리 동네<span class="val">${r.state === 'ok' ? esc(r.label) : '동네 선택'}</span>${icon('next')}</button>
     <div class="row">${icon('clock')}<span id="al">배출 알림</span><button class="sw" role="switch" aria-checked="${a.on}" aria-labelledby="al" data-act="alarm"></button></div>
@@ -64,15 +65,22 @@ function closeSheet(refocus = true) {
   if (refocus && opener) $(`[data-act="${opener}"]`)?.focus();
 }
 
-/* ---------- 이름 ---------- */
+/* ---------- 별명 ---------- */
 function nameSheet() {
-  openSheet('이름 수정', `<form id="nf"><label class="field"><span class="sr-only">이름</span><input id="nm" name="name" maxlength="${NAME_MAX}" autocomplete="nickname" enterkeyhint="done" value="${esc(readProfile().name)}" required></label><button class="btn-big" type="submit">저장</button></form>`);
+  openSheet('별명 수정', `<form id="nf"><label class="field"><span class="sr-only">별명</span><input id="nm" name="name" maxlength="${NAME_MAX}" autocomplete="nickname" enterkeyhint="done" value="${esc(readProfile().name)}" aria-describedby="nt"></label><p class="why" id="nt" role="status"></p><button class="btn-big" type="submit">저장</button></form>`);
   const input = $('#nm'); input.focus(); input.select();
 }
-function saveName(e) {
+async function saveName(e) {
   e.preventDefault();
-  if (!writeProfile(localStorage, $('#nm').value)) { toast('이름을 적어 주세요'); $('#nm').focus(); return; }
-  closeSheet(false); draw('[data-act="name"]'); say(`이름을 ${readProfile().name}(으)로 바꿨어요`);
+  const form = e.target, input = form.elements.name, button = form.querySelector('button');
+  if (button.disabled) return;
+  button.disabled = input.readOnly = true;
+  const result = await claim(input.value);
+  button.disabled = input.readOnly = false;
+  if (MESSAGES[result]) { if (form.isConnected) { $('#nt').textContent = MESSAGES[result]; input.focus(); } return; }
+  if (form.isConnected) closeSheet(false); // 기다리는 동안 다른 창을 열었으면 그 창은 닫지 않는다
+  if (sheetEl.hidden) draw('[data-act="name"]');
+  if (result === 'later') toast('이 기기에 저장했어요. 겹치는 별명인지는 인터넷이 연결되면 확인할게요'); else say(`별명을 ${readProfile().name}(으)로 바꿨어요`);
 }
 
 /* ---------- 우리 동네 (S1) ---------- */
@@ -149,14 +157,15 @@ function sourcesSheet() {
 /* ---------- 개인정보 안내 · 이 기기 데이터 지우기 ---------- */
 function privacySheet() {
   openSheet('내 정보는 이렇게 다뤄요', `<ul class="plist">
-  <li>이름, 우리 동네, 배출 알림, 건물 규칙, 배출 기록은 이 브라우저에만 저장돼요. 로그인은 없어요.</li>
-  <li>배출 완료를 누르면 모두의 배출 현황을 위해 무작위 기기 번호, 동네, 품목 이름·분류, 판별 결과에 누른 맞아요·틀려요만 서버로 보내요. 이름과 사진은 보내지 않아요.</li>
+  <li>별명, 우리 동네, 배출 알림, 건물 규칙, 배출 기록은 이 브라우저에 저장돼요. 로그인은 없어요.</li>
+  <li>별명은 다른 사람과 겹치지 않게 무작위 기기 번호와 함께 서버에도 저장해요. 실명 대신 별명을 써 주세요.</li>
+  <li>배출 완료를 누르면 모두의 배출 현황을 위해 무작위 기기 번호, 동네, 품목 이름·분류, 판별 결과에 누른 맞아요·틀려요만 서버로 보내요. 사진은 보내지 않아요.</li>
   <li>사진으로 판별할 때만 사진을 서버를 거쳐 Google Gemini API로 보내요. 이 앱의 서버는 사진을 저장하지 않고, 학습에도 쓰지 않아요.</li>
   <li>우리 동네에서 수거함까지 걸어가는 길을 볼 때만 내 위치를 외부 길찾기 서비스(FOSSGIS)로 보내요. 측정한 위치는 저장하지 않아요.</li>
 </ul><button class="btn wipe" type="button" data-act="wipe">이 기기의 데이터 지우기</button>`);
 }
 function wipeSheet() {
-  openSheet('이 기기의 데이터를 지울까요?', `<p class="tip">이름, 우리 동네, 배출 알림, 건물 규칙, 배출 기록, 우리 동네 화면 기록을 모두 지워요. 서버에 보낸 배출 기록도 함께 지워요. 되돌릴 수 없어요.</p>
+  openSheet('이 기기의 데이터를 지울까요?', `<p class="tip">별명, 우리 동네, 배출 알림, 건물 규칙, 배출 기록, 우리 동네 화면 기록을 모두 지워요. 서버에 저장한 별명과 배출 기록도 함께 지워요. 되돌릴 수 없어요.</p>
 <div class="two"><button class="btn" type="button" data-act="sheet-close">취소</button><button class="ok" type="button" data-act="wipe-go">지우기</button></div>`);
 }
 function wipe() {
@@ -199,7 +208,7 @@ document.addEventListener('click', (e) => {
   ACTS[el.dataset.act]?.();
 });
 document.addEventListener('submit', (e) => { if (e.target.id === 'nf') saveName(e); if (e.target.id === 'bf') saveBuilding(e); });
-document.addEventListener('input', (e) => { if (e.target.id === 'rq') findRegion(e.target.value); });
+document.addEventListener('input', (e) => { if (e.target.id === 'rq') findRegion(e.target.value); if (e.target.id === 'nm') $('#nt').textContent = ''; });
 document.addEventListener('change', (e) => { if (e.target.id === 'at') saveTime(e.target); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { alarmAfterRegion = false; closeSheet(); } });
 // 다른 창(홈)에서 동네를 바꾸면 따라 바꾼다
@@ -207,6 +216,7 @@ addEventListener('storage', (e) => { if ([REGION_KEY, 'aw.profile', 'aw.alarm', 
 
 draw();
 startAlarm();
-// 서버에서 못 지운 기록이 있으면 이어서 지운다
-flush();
-addEventListener('online', () => flush());
+// 서버에서 못 지운 기록이 있으면 이어서 지우고, 등록하지 못한 별명을 등록한다
+const registerName = () => flush().then(() => register()).then((r) => { if (r === 'taken') toast(`${MESSAGES.taken}. 다른 별명으로 바꿔 주세요`); });
+registerName();
+addEventListener('online', registerName);

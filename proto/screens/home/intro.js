@@ -1,5 +1,6 @@
 // 앱을 새로 열 때의 스플래시와, 처음 온 사람에게 한 번 보여 주는 인트로. 무엇을 띄울지는 index.html이 먼저 정해 둔다
-import { writeProfile, readProfile, cleanName, PROFILE_KEY, NAME_MAX } from '../settings/profile.js';
+import { readProfile, cleanName, PROFILE_KEY, NAME_MAX } from '../settings/profile.js';
+import { claim, MESSAGES } from '../settings/nickname.js';
 import { TITLE, LINES } from './intro-type.js';
 import { createScene, TURN } from './intro-scene.js';
 
@@ -12,8 +13,6 @@ export const STEPS = [
 ];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const textOf = (step, name) => step.text(esc(name));
-// 설정의 '내 정보'와 같은 곳에 저장하고 다듬은 이름을 돌려준다. 저장이 막혀도 이름은 돌려줘서 다음 단계로 갈 수 있다
-export const saveName = (storage, text) => { try { writeProfile(storage, text); } catch { /* 이번에만 그 이름으로 부른다 */ } return cleanName(text); };
 const savedName = () => { try { return localStorage.getItem(PROFILE_KEY) ? readProfile().name : ''; } catch { return ''; } };
 
 const STAY = 2500; // 스플래시가 떠 있는 시간(ms). 누르면 바로 넘어간다
@@ -25,7 +24,7 @@ const splashHTML = () => {
 };
 export const stepHTML = (i, name) => {
   const s = STEPS[i], head = `<h2 id="introTitle" tabindex="-1"><span class="sr-only">${s.title.join(' ')}</span>${s.title.map((l) => line(l, 3)).join('')}</h2>`;
-  if (!i) return `<form class="say" id="introName" novalidate>${head}<div class="field"><input name="name" maxlength="${NAME_MAX}" autocomplete="nickname" enterkeyhint="next" placeholder="이름이나 별명을 입력해주세요" aria-labelledby="introTitle" aria-describedby="introTip" value="${esc(name)}"></div><p id="introTip" role="status"></p></form>
+  if (!i) return `<form class="say" id="introName" novalidate>${head}<div class="field"><input name="name" maxlength="${NAME_MAX}" autocomplete="nickname" enterkeyhint="next" placeholder="별명을 입력해주세요" aria-labelledby="introTitle" aria-describedby="introTip" value="${esc(name)}"></div><p id="introTip" role="status"></p></form>
     <div class="foot2 solo"><button class="btn-big" type="submit" form="introName">다음</button></div>`;
   const last = i === STEPS.length - 1;
   return `<div class="say">${head}<p>${textOf(s, name)}</p></div><div class="foot2${last ? ' solo' : ''}">${last
@@ -75,10 +74,15 @@ export function welcome(el, app) {
       if (to === 'next') show(step + 1); else if (to) close(to);
     });
     el.addEventListener('input', () => { ui.querySelector('#introTip').textContent = ''; });
-    el.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const input = e.target.elements.name, saved = saveName(localStorage, input.value);
-      if (saved) { name = saved; show(1); } else { ui.querySelector('#introTip').textContent = '한 글자 이상 입력해주세요'; input.focus(); }
+    let asking = false;
+    el.addEventListener('submit', async (e) => {
+      e.preventDefault(); if (asking) return;
+      const input = e.target.elements.name, tip = ui.querySelector('#introTip'), text = input.value;
+      asking = input.readOnly = true;
+      const slow = setTimeout(() => { tip.textContent = '쓸 수 있는 별명인지 확인하고 있어요'; }, 500);
+      const result = await claim(text); // 인터넷이 안 되면 일단 넘어가고 나중에 등록한다
+      clearTimeout(slow); asking = input.readOnly = false;
+      if (MESSAGES[result]) { tip.textContent = MESSAGES[result]; input.focus(); } else { name = cleanName(text); show(1); }
     });
   });
 }

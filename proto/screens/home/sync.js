@@ -16,7 +16,7 @@ export const recordPayload = (record, region, device, rates = []) => ({
 });
 
 // 서버에 아직 반영하지 못한 일. 인터넷이 끊겨도 잃지 않게 적어 두고, 보낸 뒤에 지운다. 앱을 열 때와 인터넷이 다시 연결될 때 이어서 보낸다
-//   aw.outbox = [{ op: 'save', device, id, body } | { op: 'remove', device, id }]   기록 하나에 하나만 둔다
+//   aw.outbox = [{ op: 'save', device, id, body } | { op: 'remove', device, id } | { op: 'forget', device }]   기록 하나에 하나만 둔다. forget은 별명 지우기
 export const OUTBOX_KEY = 'aw.outbox';
 const SERVER_SINCE = Date.parse('2026-12-18T00:00:00+09:00'); // 이보다 앞선 기록은 서버로 보내기 전에 남긴 것이라 보내지 않는다
 const read = (store) => { try { const v = JSON.parse(store.getItem(OUTBOX_KEY)); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -28,6 +28,7 @@ const saving = (record, region, rates, store) => { const device = deviceId(store
 // keepalive: 바로 다른 화면으로 넘어가도 요청은 끝까지 간다
 function request({ op, device, id, body }, send) {
   const signal = AbortSignal.timeout?.(20000);
+  if (op === 'forget') return send(`/api/profile?${new URLSearchParams({ device })}`, { method: 'DELETE', keepalive: true, signal });
   return op === 'save'
     ? send('/api/records', { method: 'POST', keepalive: true, signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     : send(`/api/records?${new URLSearchParams({ device, id })}`, { method: 'DELETE', keepalive: true, signal });
@@ -62,9 +63,12 @@ export function removeRecord(id, store = localStorage, send = fetch) {
   if (queue(store, e)) return flush(store, send);
   return request(e, send).then(() => 0, () => 0);
 }
-// 이 기기의 서버 기록을 모두 지운다. 아직 못 보낸 기록은 보내지 않는다. 기기 번호를 지운 뒤에도 이어서 지울 수 있게 번호를 함께 적어 둔다
+// 서버에 보낸 적이 있는 별명인지. saved가 없으면 이 기기에만 있는 이름이다
+const named = (store) => { try { return 'saved' in JSON.parse(store.getItem('aw.profile')); } catch { return false; } };
+// 이 기기의 서버 기록과 별명을 모두 지운다. 아직 못 보낸 기록은 보내지 않는다. 기기 번호를 지운 뒤에도 이어서 지울 수 있게 번호를 함께 적어 둔다
 export function removeAll(ids, store = localStorage, send = fetch) {
   const all = [...new Set([...read(store).filter((e) => e.op === 'save').map((e) => e.id), ...ids])];
+  if (named(store)) queue(store, { op: 'forget', device: deviceId(store) }); // 별명부터 지워 바로 다시 쓸 수 있게 한다
   if (all.length) { const device = deviceId(store); all.forEach((id) => queue(store, { op: 'remove', device, id })); }
   return flush(store, send);
 }
