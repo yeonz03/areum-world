@@ -14,6 +14,20 @@
 2. 버릴 물건을 찍거나 이름으로 찾으면 어느 통에 어떻게 버릴지 알려 줍니다.
 3. [맞아요]·[틀려요]로 판별 결과를 확인하고 [배출 완료]를 누르면 기록이 쌓이고 우리 동네가 자랍니다.
 
+## 주요 화면
+
+| 시작 화면 | 홈 | 사진 판별 | 배출 현황 |
+|:---:|:---:|:---:|:---:|
+| <img src="./docs/screens/splash.png" width="170" alt="초록 지구 위에 앱 이름이 적힌 시작 화면"> | <img src="./docs/screens/home.png" width="170" alt="오늘의 배출 시간과 사진으로 판별하기 버튼이 있는 홈 화면"> | <img src="./docs/screens/result.png" width="170" alt="사진 속 물건 네 개에 번호를 붙이고 버릴 통을 알려 주는 판별 결과 화면"> | <img src="./docs/screens/stats.png" width="170" alt="분류별 배출 막대그래프와 많이 버린 품목 순위가 있는 배출 현황 화면"> |
+| 앱을 열면 만나는 작은 지구 | 오늘 배출 시간, 사진·이름으로 찾기 | 사진 한 장에서 여러 물건을 한 번에 | 모두가 버린 기록을 그래프로 |
+
+| 입체 도감 | 배출 방법 | 우리 동네 규칙 | 우리 동네 |
+|:---:|:---:|:---:|:---:|
+| <img src="./docs/screens/catalog.png" width="170" alt="돌려 볼 수 있는 입체 물건이 있는 가이드 화면"> | <img src="./docs/screens/disposal.png" width="170" alt="투명 페트병의 몸통과 뚜껑을 어디에 버리는지 알려 주는 화면"> | <img src="./docs/screens/rules.png" width="170" alt="강서구의 일주일 배출 요일표가 있는 화면"> | <img src="./docs/screens/town.png" width="170" alt="3D 동네 지도에 나무와 수거함이 보이는 우리 동네 화면"> |
+| 돌려 보며 배우는 분리 순서 | 부품마다 어느 통에 버릴지 | 지자체 자료로 만든 배출 요일표 | 버릴 때마다 나무가 자라는 3D 동네 |
+
+2026년 12월 23일에 배포된 앱을 찍은 화면입니다. 홈의 최근 배출기록과 우리 동네의 나무는 예시 기록으로 채웠습니다.
+
 ## 서비스 구조
 
 | 구성 | 사용한 것 | 하는 일 |
@@ -128,7 +142,8 @@ areum-world/
 │   └── js/                # 공통 스크립트
 ├── docs/
 │   ├── PRD.md             # 공통 PRD
-│   └── design-guide.html  # 디자인 가이드
+│   ├── design-guide.html  # 디자인 가이드
+│   └── screens/           # README에 넣은 화면 그림
 ├── .github/
 │   ├── workflows/prd-version.yml  # PR 검사 실행
 │   └── scripts/check_prd.py       # PRD 버전과 변경 이력 확인
