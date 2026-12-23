@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deviceId, recordPayload, DEVICE_KEY } from '../sync.js';
-import { ratesOf } from '../records.js';
+import { marksOf, newSession, correct, undoCorrect } from '../records.js';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
+
+const KINDS = { a: { name: '맥주 캔', bin: '캔류' }, b: { name: '유리병', bin: '유리병' }, c: { name: '옷걸이', bin: '고철' }, d: { name: '우유팩', bin: '종이팩' } };
 
 test('기기 번호: 한 번 만들면 계속 같은 값, 형식이 깨졌으면 새로 만든다', () => {
   const s = memory();
@@ -22,11 +24,23 @@ test('보내는 기록: 이름·분류·수거통만, 재질·그림은 빼고 �
 
 test('사진 판별에서 고른 맞아요·틀려요를 품목마다 함께 보낸다. 안 고른 품목에는 붙이지 않는다', () => {
   const found = [{ key: 'a', good: true }, { key: 'b', before: 'c', good: false }, { key: 'd' }];
-  assert.deepEqual(ratesOf({ kind: 'photo', found }), ['good', 'fixed', null]);
-  assert.deepEqual(ratesOf({ kind: 'photo', demo: true, found }), [null, null, null]); // 시연용 예시는 AI가 판별한 것이 아니다
-  assert.deepEqual(ratesOf({ kind: 'search', found }), [null, null, null]);
+  const marks = [{ rate: 'good' }, { rate: 'fixed', guess: '옷걸이', guessBin: '고철' }, null];
+  assert.deepEqual(marksOf({ kind: 'photo', found }, KINDS), marks);
+  assert.deepEqual(marksOf({ kind: 'photo', demo: true, found }, KINDS), [null, null, null]); // 시연용 예시는 AI가 판별한 것이 아니다
+  assert.deepEqual(marksOf({ kind: 'search', found }, KINDS), [null, null, null]);
   const rec = { id: 'r1', at: '2026-12-18T09:00:00.000Z', items: ['a', 'b', 'd'].map((name) => ({ name, cat: 'can', bin: '캔' })) };
-  assert.deepEqual(recordPayload(rec, null, 'D', ['good', 'fixed', null]).items.map((x) => x.rate), ['good', 'fixed', undefined]);
+  assert.deepEqual(recordPayload(rec, null, 'D', marks).items, [
+    { name: 'a', cat: 'can', bin: '캔', rate: 'good' }, { name: 'b', cat: 'can', bin: '캔', rate: 'fixed', guess: '옷걸이', guessBin: '고철' }, { name: 'd', cat: 'can', bin: '캔' },
+  ]);
+});
+test('틀려요: 여러 번 고쳐도 AI의 첫 판별을 보내고, 첫 판별로 되돌아오면 고치지 않은 것으로 본다', () => {
+  const s = newSession('photo', [{ key: 'c' }]), twice = correct(correct(s, 0, 'a'), 0, 'b');
+  assert.deepEqual(marksOf(twice, KINDS), [{ rate: 'fixed', guess: '옷걸이', guessBin: '고철' }]);
+  assert.equal(undoCorrect(twice, 0).found[0].key, 'c');
+  assert.deepEqual(marksOf(correct(twice, 0, 'c'), KINDS), [null]);
+});
+test('틀려요: 첫 판별의 품목 정보를 못 찾아도 틀려요는 센다', () => {
+  assert.deepEqual(marksOf({ kind: 'photo', found: [{ key: 'a', before: '없는품목' }] }, KINDS), [{ rate: 'fixed' }]);
 });
 
 /* ---------- 못 보낸 일 보관함 (aw.outbox) ---------- */
@@ -49,17 +63,17 @@ const server = (answer = 200) => {
 
 test('배출 완료: 서버가 받으면 보관함을 비운다', async () => {
   const s = memory(), sv = server(201);
-  assert.equal(await sendRecord(rec('a'), 'dobong:all', ['good'], s, sv.fetch), 0);
+  assert.equal(await sendRecord(rec('a'), 'dobong:all', [{ rate: 'good' }], s, sv.fetch), 0);
   assert.deepEqual([...sv.saved], ['a']);
   assert.deepEqual(box(s), []);
 });
 
 test('인터넷이 끊겼으면 보관했다가 다시 연결되면 보낸다', async () => {
   const s = memory(), sv = server('off');
-  assert.equal(await sendRecord(rec('a'), 'dobong:all', ['fixed'], s, sv.fetch), 1);
+  assert.equal(await sendRecord(rec('a'), 'dobong:all', [{ rate: 'fixed', guess: '유리병', guessBin: '유리병' }], s, sv.fetch), 1);
   await sendRecord(rec('b'), 'dobong:all', [], s, sv.fetch);
   assert.deepEqual(box(s).map((e) => e.id), ['a', 'b']);
-  assert.equal(box(s)[0].body.items[0].rate, 'fixed'); // 맞아요·틀려요도 잃지 않는다
+  assert.deepEqual([box(s)[0].body.items[0].rate, box(s)[0].body.items[0].guess], ['fixed', '유리병']); // 맞아요·틀려요와 첫 판별도 잃지 않는다
   sv.answer = 201;
   assert.equal(await flush(s, sv.fetch), 0);
   assert.deepEqual([...sv.saved], ['a', 'b']);

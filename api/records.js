@@ -1,7 +1,7 @@
 // [배포 3단계] /api/records — 배출 기록 저장(POST)·되돌리기(DELETE)·집계(GET). DB는 Neon (DATABASE_URL, Vercel이 넣어 줌)
-//   POST   { device, id, at, region, items:[{name,cat,bin,rate?}] }  홈 [배출 완료]
+//   POST   { device, id, at, region, items:[{name,cat,bin,rate?,guess?,guessBin?}] }  홈 [배출 완료]
 //   DELETE ?device=&id=                                        홈 [되돌리기]
-//   GET    ?region=<관리구역 id 또는 구 id, 없으면 전체>&days=<최근 며칠, 없으면 전체 기간> → { total, byCat, topItems, byGu, rated }
+//   GET    ?region=<관리구역 id 또는 구 id, 없으면 전체>&days=<최근 며칠, 없으면 전체 기간> → { total, byCat, topItems, byGu, rated, fixes }
 import { neon } from '@neondatabase/serverless';
 import { parseRecord, parseDelete, parseRegion, parseDays, statCat, countByCat } from './_lib/records.js';
 
@@ -12,7 +12,8 @@ const setup = () => (ready ??= sql`CREATE TABLE IF NOT EXISTS records (
   device text NOT NULL, rec_id text NOT NULL, idx int NOT NULL,
   at timestamptz NOT NULL, region text, name text NOT NULL, cat text NOT NULL, bin text,
   created timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (device, rec_id, idx))`
-  .then(() => sql`ALTER TABLE records ADD COLUMN IF NOT EXISTS rate text`) // 맞아요·틀려요(2026-12-23 추가). 전에 쌓인 기록은 비어 있다
+  // 맞아요·틀려요와, 틀려요일 때 고치기 전 AI 판별(품목·버리는 곳). 2026-12-23 추가라 전에 쌓인 기록은 비어 있다
+  .then(() => sql`ALTER TABLE records ADD COLUMN IF NOT EXISTS rate text, ADD COLUMN IF NOT EXISTS guess text, ADD COLUMN IF NOT EXISTS guess_bin text`)
   .catch((e) => { ready = null; throw e; }));
 
 const send = (res, code, obj) => res.status(code).setHeader('Cache-Control', 'no-store').json(obj);
@@ -27,8 +28,10 @@ async function summary(region, daysText) {
   const byGu = await sql`SELECT split_part(region, ':', 1) AS gu, count(*)::int AS n FROM records WHERE region IS NOT NULL AND (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since}) GROUP BY gu ORDER BY n DESC`;
   const rates = await sql`SELECT rate, count(*)::int AS n FROM records WHERE rate IS NOT NULL AND (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since}) GROUP BY rate`;
   const rated = { good: 0, fixed: 0, ...Object.fromEntries(rates.map((x) => [x.rate, x.n])) };
+  // AI가 무엇을 무엇으로 잘못 봤는지. 이름이 같은 품목(옷걸이·종이컵)이 있어 버리는 곳도 함께 준다
+  const fixes = await sql`SELECT guess AS "from", guess_bin AS "fromBin", name AS "to", bin AS "toBin", count(*)::int AS n FROM records WHERE rate = 'fixed' AND guess IS NOT NULL AND (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since}) GROUP BY 1, 2, 3, 4 ORDER BY n DESC, 1, 3 LIMIT 20`;
   const topItems = top.map(({ name, cat, bin, n }) => ({ name, cat: statCat({ cat, bin }), n }));
-  return { region: r, days, total, byCat: countByCat(byBin), topItems, byGu, rated };
+  return { region: r, days, total, byCat: countByCat(byBin), topItems, byGu, rated, fixes }; // 구글 시트가 앞에서부터 글자로 찾으므로 새 항목은 맨 뒤에 붙인다
 }
 
 export default async function handler(req, res) {
@@ -39,8 +42,8 @@ export default async function handler(req, res) {
       // JSON만 받는다: 다른 사이트가 몰래 기록을 넣지 못하게 (홈 server.py와 같은 방식)
       if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return send(res, 415, { error: 'JSON만 받아요.' });
       const r = parseRecord(req.body);
-      await Promise.all(r.items.map((x, i) => sql`INSERT INTO records (device, rec_id, idx, at, region, name, cat, bin, rate)
-        VALUES (${r.device}, ${r.id}, ${i}, ${r.at.toISOString()}, ${r.region}, ${x.name}, ${x.cat}, ${x.bin}, ${x.rate}) ON CONFLICT DO NOTHING`));
+      await Promise.all(r.items.map((x, i) => sql`INSERT INTO records (device, rec_id, idx, at, region, name, cat, bin, rate, guess, guess_bin)
+        VALUES (${r.device}, ${r.id}, ${i}, ${r.at.toISOString()}, ${r.region}, ${x.name}, ${x.cat}, ${x.bin}, ${x.rate}, ${x.guess}, ${x.guessBin}) ON CONFLICT DO NOTHING`));
       return send(res, 201, { saved: r.items.length });
     }
     if (req.method === 'DELETE') {

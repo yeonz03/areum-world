@@ -19,7 +19,10 @@ export function parseRecord(body, now = new Date()) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 8) fail();
   return {
     device, id, at: when, region: region ?? null,
-    items: items.map((x) => ({ name: text(x?.name, 40), cat: CATS.includes(x?.cat) ? x.cat : fail(), bin: x?.bin == null ? null : text(x.bin, 20), rate: x?.rate == null ? null : RATES.includes(x.rate) ? x.rate : fail() })),
+    items: items.map((x) => {
+      const rate = x?.rate == null ? null : RATES.includes(x.rate) ? x.rate : fail(), wrong = (v, max) => (rate !== 'fixed' || v == null ? null : text(v, max));
+      return { name: text(x?.name, 40), cat: CATS.includes(x?.cat) ? x.cat : fail(), bin: x?.bin == null ? null : text(x.bin, 20), rate, guess: wrong(x.guess, 40), guessBin: wrong(x.guessBin, 20) }; // guess: 고치기 전 AI 판별
+    }),
   };
 }
 
