@@ -8,7 +8,7 @@ const now = new Date('2026-12-18T10:00:00Z');
 
 test('기록: 올바른 값은 그대로, 품목은 이름·분류·수거통만 남긴다', () => {
   const r = parseRecord({ ...ok, items: [{ name: ' 투명 페트병 ', cat: 'pet', bin: '투명 페트병', material: 'PET', spr: 'x' }] }, now);
-  assert.deepEqual(r.items, [{ name: '투명 페트병', cat: 'pet', bin: '투명 페트병' }]);
+  assert.deepEqual(r.items, [{ name: '투명 페트병', cat: 'pet', bin: '투명 페트병', rate: null }]);
   assert.equal(r.region, 'dongdaemun:장안1동');
   assert.equal(r.at.toISOString(), '2026-12-18T09:00:00.000Z');
 });
@@ -33,6 +33,14 @@ test('기록: 이상한 값은 거절한다', () => {
   ];
   for (const b of bad) assert.throws(() => parseRecord(b, now), /요청/);
   assert.throws(() => parseRecord(null, now), /요청/);
+});
+
+test('맞아요·틀려요: 고른 품목에만 남기고, 모르는 값은 거절한다', () => {
+  const rate = (v) => parseRecord({ ...ok, items: [{ ...ok.items[0], rate: v }] }, now).items[0].rate;
+  assert.equal(rate('good'), 'good');
+  assert.equal(rate('fixed'), 'fixed');
+  assert.equal(rate(undefined), null); // 고치기 전 앱이 보낸 기록도 받는다
+  assert.throws(() => rate('great'), /요청/);
 });
 
 test('지우기: 기기 번호와 기록 id가 맞아야 한다', () => {

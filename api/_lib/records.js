@@ -1,6 +1,7 @@
 // [배포 3단계] 배출 기록 검사. 기기 번호(무작위)만 받고 이름·사진은 받지 않는다 (2026-12-18).
 // 분류 목록은 홈 items.js·server.py와 같다.
 export const CATS = ['vinyl', 'pet', 'plastic', 'paper', 'carton', 'can', 'glass', 'styro', 'food', 'special', 'bulky', 'general'];
+const RATES = ['good', 'fixed']; // 사진 판별 결과에 [맞아요]를 누름 / [틀려요]를 눌러 다른 품목으로 고침
 const DEVICE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const REC_ID = /^[\w-]{1,40}$/;
 const REGION = /^[a-z]+:[^\s;'"\\]{1,30}$/;
@@ -18,7 +19,7 @@ export function parseRecord(body, now = new Date()) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 8) fail();
   return {
     device, id, at: when, region: region ?? null,
-    items: items.map((x) => ({ name: text(x?.name, 40), cat: CATS.includes(x?.cat) ? x.cat : fail(), bin: x?.bin == null ? null : text(x.bin, 20) })),
+    items: items.map((x) => ({ name: text(x?.name, 40), cat: CATS.includes(x?.cat) ? x.cat : fail(), bin: x?.bin == null ? null : text(x.bin, 20), rate: x?.rate == null ? null : RATES.includes(x.rate) ? x.rate : fail() })),
   };
 }
 
