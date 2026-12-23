@@ -711,7 +711,7 @@ const ACTS = {
   confirm: () => { keep(confirmItem(session, session.index)); redraw(); say('확인했어요.'); },
   unfix: () => { keep(undoCorrect(session, session.index)); redraw(); },
   complete() {
-    let saved; try { saved = records.complete(session, ITEMS); } catch { toast('저장 공간이 부족해서 기록하지 못했어요.'); return; }
+    let saved; try { saved = records.complete(session, ITEMS); } catch { toast('이 기기에 기록을 저장하지 못했어요.'); return; } // 브라우저가 이 사이트에 주는 저장 공간이 꽉 찬 때
     if (saved) {
       sendRecord(records.list()[0], localStorage.getItem(REGION_KEY), ratesOf(session));
       // 홈으로 돌아가면 친구들이 이 물건들을 받아먹는다 (분류마다 하나, 최대 3개)
