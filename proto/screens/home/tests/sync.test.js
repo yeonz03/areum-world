@@ -143,3 +143,40 @@ test('저장 공간이 없어 보관하지 못해도 한 번은 보낸다', asyn
   await sendRecord(rec('a'), null, [], s, sv.fetch);
   assert.deepEqual([...sv.saved], ['a']);
 });
+
+/* ---------- 고친 물건 사진 ---------- */
+import { cropArea, MAX_SHOT } from '../camera.js';
+import { MAX_PHOTO } from '../../../../api/_lib/records.js';
+const SHOT = 'data:image/jpeg;base64,/9j/AAAA';
+test('사진: 틀려요로 고친 물건에만 붙인다', () => {
+  const found = [{ key: 'a', good: true }, { key: 'b', before: 'c' }, { key: 'd' }], asked = [];
+  const marks = marksOf({ kind: 'photo', found }, KINDS, (f) => { asked.push(f.key); return SHOT; });
+  assert.deepEqual(marks.map((m) => m?.photo), [undefined, SHOT, undefined]);
+  assert.deepEqual(asked, ['b']); // 고치지 않은 물건은 자르지도 않는다
+  assert.equal('photo' in marksOf({ kind: 'photo', found }, KINDS, () => null)[1], false);
+});
+test('사진: 물건 상자에 여백을 조금 두고, 사진 밖으로 나가지 않게 자른다', () => {
+  assert.deepEqual(cropArea([20, 30, 50, 40], 1000, 500), { x: 150, y: 130, w: 600, h: 240 }); // 상자 크기의 10%씩 여백
+  assert.deepEqual(cropArea([0, 0, 100, 100], 1000, 500), { x: 0, y: 0, w: 1000, h: 500 });
+  assert.deepEqual(cropArea([90, 90, 10, 10], 1000, 500), { x: 890, y: 445, w: 110, h: 55 });
+});
+test('사진: 앱이 보내는 크기는 서버가 받는 크기 안이다', () => assert.ok(MAX_SHOT <= MAX_PHOTO));
+test('사진이 든 큰 요청은 keepalive 없이 보낸다 (keepalive는 64KB까지만 보낼 수 있다)', async () => {
+  const seen = [], ok = async (url, o) => { seen.push(o.keepalive); return { status: 201 }; };
+  await sendRecord(rec('a'), null, [{ rate: 'fixed' }], memory(), ok);
+  await sendRecord(rec('b'), null, [{ rate: 'fixed', photo: SHOT + 'A'.repeat(70000) }], memory(), ok);
+  assert.deepEqual(seen, [true, false]);
+});
+test('저장 공간이 모자라 사진까지 적어 두지 못하면 기록만이라도 적어 둔다', async () => {
+  const s = memory(), set = s.setItem, sv = server('off');
+  s.setItem = (k, v) => { if (v.length > 5000) throw new Error('QuotaExceededError'); set(k, v); };
+  assert.equal(await sendRecord(rec('a'), null, [{ rate: 'fixed', guess: '유리병', photo: SHOT + 'A'.repeat(9000) }], s, sv.fetch), 1);
+  assert.deepEqual([box(s)[0].body.items[0].guess, box(s)[0].body.items[0].photo], ['유리병', undefined]);
+});
+import { SHOT_KEY, shotAllowed } from '../sync.js';
+test('사진: 설정에서 사진 수집에 동의했을 때만 저장한다. 고른 적이 없으면 저장하지 않는다', () => {
+  const s = memory();
+  assert.equal(shotAllowed(s), false);
+  s.setItem(SHOT_KEY, 'on'); assert.equal(shotAllowed(s), true);
+  s.setItem(SHOT_KEY, 'off'); assert.equal(shotAllowed(s), false);
+});

@@ -1,5 +1,5 @@
 // [배포 3단계] /api/records — 배출 기록 저장(POST)·되돌리기(DELETE)·집계(GET). DB는 Neon (DATABASE_URL, Vercel이 넣어 줌)
-//   POST   { device, id, at, region, items:[{name,cat,bin,rate?,guess?,guessBin?}] }  홈 [배출 완료]
+//   POST   { device, id, at, region, items:[{name,cat,bin,rate?,guess?,guessBin?,photo?}] }  홈 [배출 완료]
 //   DELETE ?device=&id=                                        홈 [되돌리기]
 //   GET    ?region=<관리구역 id 또는 구 id, 없으면 전체>&days=<최근 며칠, 없으면 전체 기간> → { total, byCat, topItems, byGu, rated, fixes }
 import { neon } from '@neondatabase/serverless';
@@ -12,8 +12,9 @@ const setup = () => (ready ??= sql`CREATE TABLE IF NOT EXISTS records (
   device text NOT NULL, rec_id text NOT NULL, idx int NOT NULL,
   at timestamptz NOT NULL, region text, name text NOT NULL, cat text NOT NULL, bin text,
   created timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (device, rec_id, idx))`
+  // photo는 틀려요로 고친 물건만 자른 사진(data:image/jpeg 주소). 라벨링용이라 GET 집계로는 내보내지 않는다
   // 맞아요·틀려요와, 틀려요일 때 고치기 전 AI 판별(품목·버리는 곳). 2026-12-23 추가라 전에 쌓인 기록은 비어 있다
-  .then(() => sql`ALTER TABLE records ADD COLUMN IF NOT EXISTS rate text, ADD COLUMN IF NOT EXISTS guess text, ADD COLUMN IF NOT EXISTS guess_bin text`)
+  .then(() => sql`ALTER TABLE records ADD COLUMN IF NOT EXISTS rate text, ADD COLUMN IF NOT EXISTS guess text, ADD COLUMN IF NOT EXISTS guess_bin text, ADD COLUMN IF NOT EXISTS photo text`)
   .catch((e) => { ready = null; throw e; }));
 
 const send = (res, code, obj) => res.status(code).setHeader('Cache-Control', 'no-store').json(obj);
@@ -42,8 +43,8 @@ export default async function handler(req, res) {
       // JSON만 받는다: 다른 사이트가 몰래 기록을 넣지 못하게 (홈 server.py와 같은 방식)
       if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return send(res, 415, { error: 'JSON만 받아요.' });
       const r = parseRecord(req.body);
-      await Promise.all(r.items.map((x, i) => sql`INSERT INTO records (device, rec_id, idx, at, region, name, cat, bin, rate, guess, guess_bin)
-        VALUES (${r.device}, ${r.id}, ${i}, ${r.at.toISOString()}, ${r.region}, ${x.name}, ${x.cat}, ${x.bin}, ${x.rate}, ${x.guess}, ${x.guessBin}) ON CONFLICT DO NOTHING`));
+      await Promise.all(r.items.map((x, i) => sql`INSERT INTO records (device, rec_id, idx, at, region, name, cat, bin, rate, guess, guess_bin, photo)
+        VALUES (${r.device}, ${r.id}, ${i}, ${r.at.toISOString()}, ${r.region}, ${x.name}, ${x.cat}, ${x.bin}, ${x.rate}, ${x.guess}, ${x.guessBin}, ${x.photo}) ON CONFLICT DO NOTHING`));
       return send(res, 201, { saved: r.items.length });
     }
     if (req.method === 'DELETE') {

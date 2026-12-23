@@ -6,7 +6,7 @@ import { PICTURE_KEY, PICTURES, readPicture, writePicture } from './pictures.js'
 import { claim, register, needsClaim, MESSAGES } from './nickname.js';
 import { readAlarm, writeAlarm, askPermission, startAlarm } from './alarm.js';
 import { BUILDING_KEY, LIMITS, readBuilding, writeBuilding, setBuildingOn, removeBuilding, buildingSummary, clearAw, recordIds } from './building.js';
-import { removeAll, flush, OUTBOX_KEY } from '../home/sync.js';
+import { removeAll, flush, OUTBOX_KEY, SHOT_KEY, shotAllowed } from '../home/sync.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const app = $('#app'), sheetEl = $('#sheet'), toastEl = $('#toast'), liveEl = $('#live');
@@ -46,6 +46,8 @@ function draw(focus) {
   <section class="pbox rows" aria-label="안내">
     <button class="row" data-act="sources">${icon('book')}안내 정보는 어디서 오나요?<span class="val"></span>${icon('next')}</button>
     <button class="row" data-act="privacy">${lock()}내 정보는 이렇게 다뤄요<span class="val"></span>${icon('next')}</button>
+    <div class="row">${icon('cam')}<span id="sh">사진 수집 동의</span><button class="sw" role="switch" aria-checked="${shotAllowed()}" aria-labelledby="sh" aria-describedby="shn" data-act="shot"></button></div>
+    <p class="note" id="shn">[틀려요]로 고친 물건만 사진에서 잘라 저장하고, AI 판별을 개선하는 데 써요.</p>
   </section>
 </main>
 <nav aria-label="메뉴"><a href="../home/">${icon('cam')}홈</a><a href="../guide/">${icon('book')}가이드</a><a href="../town/dist/">${icon('house')}우리 동네</a><span aria-current="page">${icon('gear')}설정</span></nav>`;
@@ -158,12 +160,17 @@ function sourcesSheet() {
 </dl><p class="note">자료가 실제와 다르면 구청 안내가 우선이에요.</p>`);
 }
 
-/* ---------- 개인정보 안내 · 이 기기 데이터 지우기 ---------- */
+/* ---------- 개인정보 안내 · 사진 수집 동의 · 이 기기 데이터 지우기 ---------- */
+function toggleShot() {
+  localStorage.setItem(SHOT_KEY, shotAllowed() ? 'off' : 'on');
+  draw('[data-act=shot]');
+}
 function privacySheet() {
   openSheet('내 정보는 이렇게 다뤄요', `<ul class="plist">
   <li>별명, 우리 동네, 배출 알림, 건물 규칙, 배출 기록은 이 브라우저에 저장돼요. 별명은 서버에도 저장돼요. 로그인은 없어요.</li>
-  <li>배출 완료를 누르면 모두의 배출 현황을 위해 무작위 기기 번호, 동네, 품목 이름·분류, 판별 결과에 누른 맞아요·틀려요만 서버로 보내요. 사진은 보내지 않아요.</li>
-  <li>사진으로 판별할 때만 사진을 서버를 거쳐 Google Gemini API로 보내요. 이 앱의 서버는 사진을 저장하지 않고, 학습에도 쓰지 않아요.</li>
+  <li>배출 완료를 누르면 모두의 배출 현황을 위해 무작위 기기 번호, 동네, 품목 이름·분류, 판별 결과에 누른 맞아요·틀려요를 서버로 보내요.</li>
+  <li>틀려요로 고친 물건은 AI를 개선하려고 처음 판별한 품목도 서버에 저장해요. 설정에서 사진 수집에 동의했을 때만 그 물건만 자른 사진도 함께 저장해요.</li>
+  <li>사진으로 판별할 때만 사진을 서버를 거쳐 Google Gemini API로 보내요. 찍은 사진 전체는 이 앱의 서버에 저장하지 않아요.</li>
   <li>우리 동네에서 수거함까지 걸어가는 길을 볼 때만 내 위치를 외부 길찾기 서비스(FOSSGIS)로 보내요. 측정한 위치는 저장하지 않아요.</li>
 </ul><button class="btn wipe" type="button" data-act="wipe">이 기기의 데이터 지우기</button>`);
 }
@@ -198,7 +205,7 @@ function saveTime(input) {
 /* ---------- 이벤트 ---------- */
 const ACTS = {
   name: nameSheet, region: regionSheet, alarm: toggleAlarm, gus: () => findRegion(''), 'sheet-close': () => closeSheet(),
-  building: buildingSheet, 'building-on': toggleBuilding, 'building-del': deleteBuilding,
+  building: buildingSheet, 'building-on': toggleBuilding, shot: toggleShot, 'building-del': deleteBuilding,
   sources: sourcesSheet, privacy: privacySheet, wipe: wipeSheet, 'wipe-go': wipe,
 };
 document.addEventListener('click', (e) => {
@@ -215,7 +222,7 @@ document.addEventListener('input', (e) => { if (e.target.id === 'rq') findRegion
 document.addEventListener('change', (e) => { if (e.target.id === 'at') saveTime(e.target); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { alarmAfterRegion = false; closeSheet(); } });
 // 다른 창(홈)에서 동네를 바꾸면 따라 바꾼다
-addEventListener('storage', (e) => { if ([REGION_KEY, 'aw.profile', PICTURE_KEY, 'aw.alarm', BUILDING_KEY, null].includes(e.key) && sheetEl.hidden) draw(); });
+addEventListener('storage', (e) => { if ([REGION_KEY, 'aw.profile', PICTURE_KEY, 'aw.alarm', BUILDING_KEY, SHOT_KEY, null].includes(e.key) && sheetEl.hidden) draw(); });
 
 draw();
 startAlarm();
