@@ -97,4 +97,8 @@ test('데이터 지우기: aw. 값만 지우고, 서버에서 지울 기록 번�
   assert.equal(s.getItem('other'), 'keep');
   assert.equal(s.getItem('aw.region'), null);
   assert.deepEqual(recordIds(mem2({ 'aw.records': '깨짐' })), []);
+  // 서버에서 아직 못 지운 기록의 보관함은 남긴다
+  const t = mem2({ 'aw.region': 'x', 'aw.outbox': '[1]' });
+  assert.equal(clearAw(t, ['aw.outbox']), 1);
+  assert.equal(t.getItem('aw.outbox'), '[1]');
 });

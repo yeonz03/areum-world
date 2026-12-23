@@ -4,7 +4,7 @@ import { REGIONS, REGION_KEY, readRegion, searchZones } from '../home/schedule.j
 import { readProfile, writeProfile, avatarSvg, dots, NAME_MAX } from './profile.js';
 import { readAlarm, writeAlarm, askPermission, startAlarm } from './alarm.js';
 import { BUILDING_KEY, LIMITS, readBuilding, writeBuilding, setBuildingOn, removeBuilding, buildingSummary, clearAw, recordIds } from './building.js';
-import { removeRecord } from '../home/sync.js';
+import { removeAll, flush, OUTBOX_KEY } from '../home/sync.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const app = $('#app'), sheetEl = $('#sheet'), toastEl = $('#toast'), liveEl = $('#live');
@@ -160,11 +160,13 @@ function wipeSheet() {
 <div class="two"><button class="btn" type="button" data-act="sheet-close">취소</button><button class="ok" type="button" data-act="wipe-go">지우기</button></div>`);
 }
 function wipe() {
-  recordIds(localStorage).forEach((id) => removeRecord(id)); // 기기 번호(aw.device)를 지우기 전에 보낸다
-  const n = clearAw(localStorage);
+  const removing = removeAll(recordIds(localStorage)); // 기기 번호(aw.device)를 지우기 전에 보낸다
+  const n = clearAw(localStorage, [OUTBOX_KEY]);
   try { for (let i = sessionStorage.length - 1; i >= 0; i -= 1) { const k = sessionStorage.key(i); if (k?.startsWith('aw.')) sessionStorage.removeItem(k); } } catch {}
   try { indexedDB.deleteDatabase('areum_v3_db'); } catch {} // 우리 동네 화면 기록
   closeSheet(false); draw('h1'); toast(n ? '이 기기의 데이터를 지웠어요' : '지울 데이터가 없어요');
+  // 인터넷이 끊겨 서버 기록을 못 지웠으면 알려 주고, 다시 연결되면 이어서 지운다
+  removing.then((left) => { if (left) toast('이 기기에서는 지웠어요. 서버 기록은 인터넷이 연결되면 지울게요'); else localStorage.removeItem(OUTBOX_KEY); });
 }
 
 /* ---------- 배출 알림 (S2) ---------- */
@@ -205,3 +207,6 @@ addEventListener('storage', (e) => { if ([REGION_KEY, 'aw.profile', 'aw.alarm', 
 
 draw();
 startAlarm();
+// 서버에서 못 지운 기록이 있으면 이어서 지운다
+flush();
+addEventListener('online', () => flush());

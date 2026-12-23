@@ -3,7 +3,7 @@
 //   DELETE ?device=&id=                                        홈 [되돌리기]
 //   GET    ?region=<관리구역 id 또는 구 id, 없으면 전체>&days=<최근 며칠, 없으면 전체 기간> → { total, byCat, topItems, byGu, rated }
 import { neon } from '@neondatabase/serverless';
-import { parseRecord, parseDelete, parseDays, statCat, countByCat } from './_lib/records.js';
+import { parseRecord, parseDelete, parseRegion, parseDays, statCat, countByCat } from './_lib/records.js';
 
 const sql = neon(process.env.DATABASE_URL);
 let ready = null;
@@ -19,9 +19,7 @@ const send = (res, code, obj) => res.status(code).setHeader('Cache-Control', 'no
 
 async function summary(region, daysText) {
   const days = parseDays(daysText), since = days ? new Date(Date.now() - days * 86400000).toISOString() : null;
-  // region: 'dobong:all' 같은 관리구역 id면 그 구역, 'dobong'처럼 구 id면 그 구 전체, 없으면 서울 전체
-  const r = region && /^[a-z]+(:[^\s;'"\\]{1,30})?$/.test(region) ? region : null;
-  const gu = r && !r.includes(':') ? r : null, zone = r && r.includes(':') ? r : null;
+  const { region: r, gu, zone } = parseRegion(region);
   // 조건은 쿼리마다 그대로 적는다 (값은 모두 매개변수로 넘어간다)
   const [total] = await sql`SELECT count(*)::int AS items, count(DISTINCT (device, rec_id))::int AS records, count(DISTINCT device)::int AS devices FROM records WHERE (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since})`;
   const byBin = await sql`SELECT cat, bin, count(*)::int AS n FROM records WHERE (${zone}::text IS NULL OR region = ${zone}) AND (${gu}::text IS NULL OR split_part(region, ':', 1) = ${gu}) AND (${since}::timestamptz IS NULL OR at >= ${since}) GROUP BY cat, bin`;

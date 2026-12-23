@@ -10,7 +10,7 @@ import { dotItem, drawCrop } from './dots.js';
 import { openCamera, stopStream, grabFrame, readPhoto, cameraProblem } from './camera.js';
 import { welcome } from './intro.js';
 import { startAlarm } from '../settings/alarm.js';
-import { sendRecord, removeRecord } from './sync.js'; // 배출 기록을 서버(Neon)에도 보낸다 (배포 3단계) // 설정 S2 배출 알림: 홈이 열려 있을 때도 정한 시각에 알린다
+import { sendRecord, removeRecord, resend, flush } from './sync.js'; // 배출 기록을 서버(Neon)에도 보낸다 (배포 3단계) // 설정 S2 배출 알림: 홈이 열려 있을 때도 정한 시각에 알린다
 
 const app = document.getElementById('app');
 const sheetEl = document.getElementById('sheet');
@@ -711,7 +711,8 @@ const ACTS = {
   confirm: () => { keep(confirmItem(session, session.index)); redraw(); say('확인했어요.'); },
   unfix: () => { keep(undoCorrect(session, session.index)); redraw(); },
   complete() {
-    if (records.complete(session, ITEMS)) {
+    let saved; try { saved = records.complete(session, ITEMS); } catch { toast('저장 공간이 부족해서 기록하지 못했어요.'); return; }
+    if (saved) {
       sendRecord(records.list()[0], localStorage.getItem(REGION_KEY), ratesOf(session));
       // 홈으로 돌아가면 친구들이 이 물건들을 받아먹는다 (분류마다 하나, 최대 3개)
       const seen = new Set(), ate = [];
@@ -788,3 +789,6 @@ welcome(introEl, app).catch(() => { introEl.hidden = true; app.inert = false; do
 // 배출 시간이 바뀌면 신호등도 바뀐다
 setInterval(() => { if (screen === 'home' && sheetEl.hidden) { const old = $('#signal > .signal'); if (old && document.activeElement !== old) old.outerHTML = signalHTML(); } }, 60000);
 startAlarm();
+// 서버에 못 보낸 배출 기록을 이어서 보낸다
+resend(records.list(), localStorage.getItem(REGION_KEY));
+addEventListener('online', () => flush());

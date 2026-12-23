@@ -11,6 +11,7 @@
 </head>
 <body>
   <div class="intro" id="intro" hidden></div>
+  <script src="storage.js"></script>
   <script>
     // 앱을 새로 열면 스플래시, 처음 온 사람이면 인트로까지. 홈보다 먼저 보이도록 여기서 정하고 움직임은 intro.js가 맡는다
     (function () {
@@ -20,7 +21,7 @@
         var known = ['aw.home.welcomed', 'aw.region', 'aw.records'].some(function (k) { return localStorage.getItem(k); });
         el.dataset.mode = again || !known ? 'intro' : 'splash';
         el.hidden = false;
-      } catch (e) { /* 저장소를 못 쓰면 바로 홈을 연다 */ }
+      } catch (e) { /* 문제가 생기면 바로 홈을 연다 */ }
     })();
   </script>
   <div class="app" id="app"></div>

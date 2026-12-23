@@ -74,3 +74,24 @@ test('집계: 분류별로 합치고 많은 순서로 돌려준다', () => {
   assert.deepEqual(countByCat(rows), [{ cat: 'can', n: 3 }, { cat: 'glass', n: 2 }, { cat: 'pet', n: 1 }]);
   assert.deepEqual(countByCat([]), []);
 });
+
+import { parseRegion } from './records.js';
+import { REGIONS } from '../../proto/screens/home/schedule.js';
+test('동네: 앱에서 고를 수 있는 모든 동네의 기록을 받고, 그 동네로 집계한다', () => {
+  // '용신동 (용두·신설)'처럼 띄어쓰기가 있는 동네 14곳을 거절하던 문제(2026-12-23)
+  const zones = REGIONS.flatMap((g) => g.zones.map((z) => z.id));
+  assert.ok(zones.length > 100);
+  for (const id of zones) {
+    assert.equal(parseRecord({ ...ok, region: id }, now).region, id);
+    assert.deepEqual(parseRegion(id), { region: id, gu: null, zone: id });
+  }
+  for (const g of REGIONS) assert.deepEqual(parseRegion(g.id), { region: g.id, gu: g.id, zone: null });
+});
+
+test('동네: 모르는 형식은 거절하고, 집계에서는 서울 전체로 본다', () => {
+  for (const bad of ["dobong:a'b", 'dobong:a;b', 'dobong:a\nb', 'dobong:', `dobong:${'가'.repeat(31)}`, '도봉:all', 'DROP TABLE']) {
+    assert.throws(() => parseRecord({ ...ok, region: bad }, now), /요청/);
+    assert.deepEqual(parseRegion(bad), { region: null, gu: null, zone: null });
+  }
+  assert.deepEqual(parseRegion(undefined), { region: null, gu: null, zone: null });
+});
