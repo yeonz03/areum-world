@@ -2,10 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
-import { STEPS, saveName, textOf, stepHTML } from '../intro.js';
+import { STEPS, textOf, stepHTML } from '../intro.js';
 import { LINES, TITLE } from '../intro-type.js';
 import { layout } from '../intro-layout.js';
-import { readProfile } from '../../settings/profile.js';
 
 const memory = (o = {}) => { const m = new Map(Object.entries(o)); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 // index.html에 있는 코드를 그대로 돌려 무엇이 뜨는지 본다
@@ -34,16 +33,6 @@ test('저장소를 못 쓰는 브라우저에서도 홈은 열린다', () => {
   const el = { hidden: true, dataset: {} }, bad = { getItem() { throw new Error('막힘'); } };
   vm.runInNewContext(gate, { URLSearchParams, location: { search: '', origin: 'https://a.app' }, history: { state: null }, localStorage: bad, sessionStorage: bad, document: { referrer: '', getElementById: () => el } });
   assert.equal(el.hidden, true);
-});
-test('이름은 설정과 같은 곳에 저장하고, 빈 이름은 저장하지 않는다', () => {
-  const s = memory();
-  assert.equal(saveName(s, '   '), '');
-  assert.equal(readProfile(s).name, '하윤');
-  assert.equal(saveName(s, '  연재 '), '연재');
-  assert.equal(readProfile(s).name, '연재');
-});
-test('저장이 막힌 휴대폰에서도 적은 이름으로 다음 단계에 간다', () => {
-  assert.equal(saveName({ getItem: () => null, setItem() { throw new Error('막힘'); } }, '연재'), '연재');
 });
 test('소개 문구는 적은 이름을 부른다', () => {
   assert.equal(textOf(STEPS[1], '연재'), '연재님이 헷갈리는 쓰레기를 찍으면 어느 통에 버릴지 바로 보여요.');

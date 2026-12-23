@@ -57,8 +57,9 @@ export function awKeys(store) {
   for (let i = 0; i < store.length; i += 1) { const k = store.key(i); if (k?.startsWith('aw.')) keys.push(k); }
   return keys;
 }
-export function clearAw(store) {
-  const keys = awKeys(store);
+// keep: 남길 값의 이름 (서버에서 아직 못 지운 기록의 보관함)
+export function clearAw(store, keep = []) {
+  const keys = awKeys(store).filter((k) => !keep.includes(k));
   keys.forEach((k) => store.removeItem(k));
   return keys.length;
 }

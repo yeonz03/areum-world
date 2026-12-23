@@ -6,6 +6,58 @@
 
 [공통 PRD](./docs/PRD.md) · [기능 및 정책](./docs/PRD.md#4-기능-및-정책) · [QA 리스트](./docs/PRD.md#8-qa-리스트) · [팀 피그마][figma] · [디자인 가이드](./docs/design-guide.html) · [작업 일정][plan]
 
+## 바로 써 보기
+
+**https://areum-world.vercel.app** 　휴대폰 브라우저에서 여는 것을 권합니다. 로그인 없이 바로 쓸 수 있습니다.
+
+1. 별명을 적고 우리 동네를 고릅니다. 처음 소개는 주소 끝에 [`?intro`](https://areum-world.vercel.app/proto/screens/home/?intro)를 붙이면 다시 볼 수 있습니다.
+2. 버릴 물건을 찍거나 이름으로 찾으면 어느 통에 어떻게 버릴지 알려 줍니다.
+3. [맞아요]·[틀려요]로 판별 결과를 확인하고 [배출 완료]를 누르면 기록이 쌓이고 우리 동네가 자랍니다.
+
+## 서비스 구조
+
+| 구성 | 사용한 것 | 하는 일 |
+|---|---|---|
+| 홈·가이드·설정 | HTML·CSS·JavaScript (빌드 없음) | 사진·이름 판별, 배출 일정, 배출 방법, 내 정보 |
+| 우리 동네 | React·Three.js·MapLibre (Vite 빌드) | 수거함 지도, 자라는 마을, 배출도감 |
+| 사진 판별 서버 | Vercel 서버 함수 · Python (`api/home/detect.py`) | 사진을 Google Gemini에 보내 물건·재질·위치를 받음. 사진은 저장하지 않음 |
+| 배출 기록 서버 | Vercel 서버 함수 · Node.js (`api/records.js`) | 배출 기록 저장·되돌리기·집계 |
+| 별명 서버 | Vercel 서버 함수 · Node.js (`api/profile.js`) | 별명 등록·지우기, 겹치는 별명 막기 |
+| 데이터베이스 | Neon PostgreSQL | 배출 기록과 별명 보관 |
+
+사진 판별은 `gemini-3.5-flash-lite`를 먼저 쓰고, 붐비거나 늦으면 `gemini-3.1-flash-lite`, `gemini-3.5-flash` 순서로 넘어갑니다.
+
+### 데이터가 저장되는 곳
+
+| 데이터 | 이 기기(브라우저) | 데이터베이스 |
+|---|:---:|:---:|
+| 별명 | ○ | ○ |
+| 배출 알림, 건물 규칙 | ○ | – |
+| 우리 동네 | ○ | 배출 기록과 함께 |
+| 배출 기록(품목 이름·분류, 시각), 맞아요·틀려요 | 배출 기록만 | ○ |
+| 무작위 기기 번호 | ○ | ○ |
+| 찍은 사진 | 탭을 닫을 때까지 | – |
+
+- **사용자 구분**　로그인이 없어서 브라우저마다 만든 무작위 번호(`aw.device`)로 구분합니다. 기기나 브라우저를 바꾸면 새 사용자로 시작하고, 별명과 기록은 옮겨지지 않습니다.
+- **별명**　한 별명은 한 기기만 쓸 수 있습니다. 띄어쓰기나 대소문자만 다르면 같은 별명으로 봅니다. 로그인이 없어 본인인지 확인할 수 없으므로, 새 기기에서는 전에 쓰던 별명도 쓸 수 없습니다.
+- **인터넷이 끊겼을 때**　못 보낸 기록은 기기에 적어 두었다가(`aw.outbox`) 다시 연결되거나 앱을 열 때 보냅니다.
+- **지우기**　설정의 [내 정보는 이렇게 다뤄요] → [이 기기의 데이터 지우기]를 누르면 기기와 데이터베이스의 기록·별명을 함께 지웁니다. 지운 별명은 다시 쓸 수 있습니다.
+
+`records` 표는 버린 물건 하나가 한 줄입니다: `device`(기기 번호) · `rec_id`(배출 건) · `idx`(건 안의 순서) · `at`(시각) · `region`(동네) · `name` · `cat` · `bin`(품목·분류·버린 통) · `rate`(맞아요 `good`, 틀려요 `fixed`). `profiles` 표는 기기 하나가 한 줄입니다: `device` · `name`(별명) · `name_key`(겹치는지 보는 값) · `updated`. 두 표는 `device`로 이어지고, 서버가 처음 실행될 때 저절로 만들어집니다.
+
+## 내 컴퓨터에서 실행하기
+
+```bash
+git clone https://github.com/yeonz03/areum-world.git
+cd areum-world
+python3 proto/screens/home/server.py
+# http://localhost:5174/proto/screens/home/
+```
+
+- 사진 판별을 쓰려면 저장소 폴더에 `.env`를 만들고 `GEMINI_API_KEY=발급받은 키`를 적습니다. 키가 없으면 '시연용 예시' 결과가 나옵니다.
+- 이 서버에는 데이터베이스가 없어서 배출 기록과 별명이 기기에만 저장되고, 겹치는 별명도 확인하지 않습니다. 직접 배포할 때는 Vercel 환경 변수에 `GEMINI_API_KEY`와 `DATABASE_URL`(Neon)을 넣습니다.
+- 테스트: `npm run test:api`, `cd proto/screens/home && node --test 'tests/*.test.js'` (가이드·설정도 같은 방법). 우리 동네는 `proto/screens/town`에서 `npm install && npm test`
+
 ## 작업 시작 프롬프트
 
 [폴더 구조](#최종-폴더-구조)에서 담당 화면을 확인한 뒤, 아래 프롬프트를 복사해 첫 줄의 두 항목만 바꿔 주세요.

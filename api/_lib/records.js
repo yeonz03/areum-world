@@ -4,7 +4,7 @@ export const CATS = ['vinyl', 'pet', 'plastic', 'paper', 'carton', 'can', 'glass
 const RATES = ['good', 'fixed']; // 사진 판별 결과에 [맞아요]를 누름 / [틀려요]를 눌러 다른 품목으로 고침
 const DEVICE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const REC_ID = /^[\w-]{1,40}$/;
-const REGION = /^[a-z]+:[^\s;'"\\]{1,30}$/;
+const REGION = /^[a-z]+:[^\t\r\n;'"\\]{1,30}$/; // 관리구역 id. '용신동 (용두·신설)'처럼 띄어쓰기가 있는 동네도 있다
 
 const fail = () => { throw new Error('요청 형식이 달라요.'); };
 const text = (v, max) => (typeof v === 'string' && v.trim() && [...v.trim()].length <= max ? v.trim() : fail());
@@ -21,6 +21,12 @@ export function parseRecord(body, now = new Date()) {
     device, id, at: when, region: region ?? null,
     items: items.map((x) => ({ name: text(x?.name, 40), cat: CATS.includes(x?.cat) ? x.cat : fail(), bin: x?.bin == null ? null : text(x.bin, 20), rate: x?.rate == null ? null : RATES.includes(x.rate) ? x.rate : fail() })),
   };
+}
+
+// 집계할 동네. 'dobong:all' 같은 관리구역 id면 그 구역, 'dobong'처럼 구 id면 그 구 전체, 아니면 서울 전체
+export function parseRegion(v) {
+  const text = typeof v === 'string' ? v : '', zone = REGION.test(text) ? text : null, gu = /^[a-z]+$/.test(text) ? text : null;
+  return { region: zone ?? gu, gu, zone };
 }
 
 export function parseDelete({ device, id } = {}) {
